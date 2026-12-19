@@ -51,6 +51,15 @@ GUIDES = {
         "header": "NSEP Physics Bot: Curator Guide",
         "footer": "For problem curators and fixers",
     },
+    "ai": {
+        "md": DOCS_DIR / "GUIDE-AI.md",
+        "pdf": DOCS_DIR / "NSEP_Guide_AI.pdf",
+        "title": "NSEP Physics Bot",
+        "subtitle": "AI Assistant Guide: the problem JSON format and how to feed it in",
+        "accent": "#7C3AED",
+        "header": "NSEP Physics Bot: AI Assistant Guide",
+        "footer": "For AI agents and assistants working with the bot",
+    },
 }
 
 
