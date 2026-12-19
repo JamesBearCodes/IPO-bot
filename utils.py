@@ -239,6 +239,135 @@ def extract_numeric_value(text: str) -> float | None:
     return None
 
 
+def _latex_to_sympy_str(raw: str) -> str | None:
+    """Convert common LaTeX math expressions into a safe SymPy expression string."""
+    if not raw:
+        return None
+    s = raw.strip().replace('$', '')
+    if not s or len(s) > 100:
+        return None
+    lowered = s.lower()
+    if any(tok in lowered for tok in ('__', 'import', 'exec', 'eval', 'open', 'os.', 'lambda', ';', '\n', '\r', '=')):
+        return None
+    if RE_DANGEROUS_POW.search(s) or s.count('^') > 6:
+        return None
+
+    # Strip spacing/sizing/text wrappers
+    s = re.sub(r'\\(?:left|right|big|Big|bigg|Bigg|displaystyle|quad|qquad)', '', s)
+    s = re.sub(r'\\(?:text|mathrm|textrm|mathbf|boldsymbol|bm)\{([^{}]*)\}', r'\1', s)
+    s = s.replace(r'\cdot', '*').replace(r'\times', '*')
+
+    # Convert \frac{a}{b} (iteratively for shallow nesting)
+    frac_pat = re.compile(r'\\(?:d|t|c)?frac\{([^{}]*)\}\{([^{}]*)\}')
+    for _ in range(4):
+        new_s = frac_pat.sub(r'((\1)/(\2))', s)
+        if new_s == s:
+            break
+        s = new_s
+
+    # Convert \sqrt[n]{x} and \sqrt{x}
+    sqrt_n_pat = re.compile(r'\\sqrt\[([^\]]+)\]\{([^{}]*)\}')
+    sqrt_pat = re.compile(r'\\sqrt\{([^{}]*)\}')
+    for _ in range(4):
+        new_s = sqrt_n_pat.sub(r'((\2)**(1/(\1)))', s)
+        new_s = sqrt_pat.sub(r'sqrt(\1)', new_s)
+        if new_s == s:
+            break
+        s = new_s
+
+    # Common functions and Greek symbols
+    sym_map = {
+        r'\arcsin': 'asin', r'\arccos': 'acos', r'\arctan': 'atan',
+        r'\sinh': 'sinh', r'\cosh': 'cosh', r'\tanh': 'tanh',
+        r'\sin': 'sin', r'\cos': 'cos', r'\tan': 'tan',
+        r'\cot': 'cot', r'\sec': 'sec', r'\csc': 'csc',
+        r'\ln': 'log', r'\log': 'log', r'\exp': 'exp',
+        r'\pi': 'pi', r'\theta': 'theta', r'\alpha': 'alpha', r'\beta': 'beta',
+        r'\gamma': 'gamma', r'\omega': 'omega', r'\Omega': 'Omega',
+        r'\mu': 'mu', r'\sigma': 'sigma', r'\lambda': 'lambda',
+        r'\phi': 'phi', r'\varphi': 'phi', r'\rho': 'rho', r'\tau': 'tau',
+        r'\varepsilon': 'epsilon', r'\epsilon': 'epsilon',
+        r'\Delta': 'Delta', r'\delta': 'delta', r'\eta': 'eta',
+        r'\kappa': 'kappa', r'\nu': 'nu',
+    }
+    for k, v in sym_map.items():
+        s = re.sub(re.escape(k) + r'(?![a-zA-Z])', v, s)
+
+    # Reject unknown remaining backslash macros
+    if '\\' in s:
+        return None
+
+    s = re.sub(r'\^\{([^{}]+)\}', r'**(\1)', s)
+    s = s.replace('^', '**')
+    s = s.replace('{', '(').replace('}', ')')
+    s = s.replace('[', '(').replace(']', ')')
+    # Reject bare prose / suspiciously long character sequences
+    if re.search(r'[a-zA-Z_]{12,}', s):
+        return None
+    return RE_WHITESPACE.sub(' ', s).strip()
+
+
+def _try_sympy_equivalent(submitted: str, expected: str) -> bool | None:
+    """
+    Optionally check symbolic equivalence with SymPy if installed.
+    Returns True/False when SymPy evaluates both expressions cleanly, or None if unavailable/unparseable.
+    """
+    try:
+        import sympy
+        from sympy.parsing.sympy_parser import (
+            parse_expr,
+            standard_transformations,
+            implicit_multiplication_application,
+            convert_xor,
+        )
+    except ImportError:
+        return None
+
+    sub_str = _latex_to_sympy_str(submitted)
+    exp_str = _latex_to_sympy_str(expected)
+    if not sub_str or not exp_str:
+        return None
+
+    transformations = standard_transformations + (implicit_multiplication_application, convert_xor)
+    safe_globals = {
+        "__builtins__": {},
+        "Symbol": sympy.Symbol,
+        "Integer": sympy.Integer,
+        "Float": sympy.Float,
+        "Rational": sympy.Rational,
+    }
+    safe_locals = {
+        "pi": sympy.pi,
+        "sqrt": sympy.sqrt,
+        "exp": sympy.exp,
+        "log": sympy.log,
+        "ln": sympy.log,
+        "sin": sympy.sin,
+        "cos": sympy.cos,
+        "tan": sympy.tan,
+        "cot": sympy.cot,
+        "sec": sympy.sec,
+        "csc": sympy.csc,
+        "asin": sympy.asin,
+        "acos": sympy.acos,
+        "atan": sympy.atan,
+        "sinh": sympy.sinh,
+        "cosh": sympy.cosh,
+        "tanh": sympy.tanh,
+    }
+    try:
+        sub_expr = parse_expr(sub_str, local_dict=safe_locals, global_dict=safe_globals, transformations=transformations)
+        exp_expr = parse_expr(exp_str, local_dict=safe_locals, global_dict=safe_globals, transformations=transformations)
+        diff = sympy.simplify(sub_expr - exp_expr)
+        if diff == 0:
+            return True
+        if diff.equals(0) is True:
+            return True
+        return False
+    except Exception:
+        return None
+
+
 def _check_single_answer(submitted: str, expected: str, custom_tol: float | None = None) -> bool:
     """Helper to check if a single submitted answer matches the expected answer."""
     # 1. Exact match (after normalizing whitespace, basic formatting)
@@ -284,6 +413,11 @@ def _check_single_answer(submitted: str, expected: str, custom_tol: float | None
 
     if sub_val is not None and ans_val is not None:
         return _within_tolerance(sub_val, ans_val, custom_tol)
+
+    # 4. Optional symbolic equivalence check (SymPy, lazy-imported)
+    sym_eq = _try_sympy_equivalent(submitted, expected)
+    if sym_eq is True:
+        return True
 
     return False
 
@@ -500,7 +634,8 @@ def format_sources(
 
 def problem_embed(problem: Dict[str, Any], statement: str | None = None, stats: Dict | None = None) -> discord.Embed:
     has_answer = bool((problem.get("answer_latex") or "").strip()) or problem.get("numeric_answer") is not None or problem.get("problem_type") == "mcq"
-    ptype = "Proof / Derivation" if not has_answer else problem.get("problem_type", "subjective").title()
+    raw_ptype = (problem.get("problem_type") or "subjective").lower()
+    ptype = "Proof / Derivation" if not has_answer else ("MCQ" if raw_ptype == "mcq" else raw_ptype.title())
     embed = discord.Embed(
         title=f"Problem #{problem['id']}",
         color=discord.Color.blurple()
@@ -545,6 +680,10 @@ def problem_embed(problem: Dict[str, Any], statement: str | None = None, stats: 
         elif str(img_ref).startswith(("http://", "https://")):
             embed.set_image(url=img_ref)
 
-    footer_actions = "Hint, Submit Answer, View Solution, Stats, !rate <id> <rating>, or Report" if has_answer else "Hint, View Solution, Stats, or Report"
-    embed.set_footer(text=f"Actions: {footer_actions}")
+    footer_actions = (
+        "Buttons: Hint, Submit Answer, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
+        if has_answer
+        else "Buttons: Hint, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
+    )
+    embed.set_footer(text=footer_actions)
     return embed

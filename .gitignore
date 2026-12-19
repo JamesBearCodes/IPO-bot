@@ -20,6 +20,9 @@ venv/
 # Pending uploaded images (unverified user uploads)
 assets/diagrams/pending_*
 
+# Retired manual deploy mirror (Git is single source of truth)
+deploy/
+
 # OS / editor artifacts
 .DS_Store
 Thumbs.db

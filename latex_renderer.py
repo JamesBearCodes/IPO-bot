@@ -24,6 +24,12 @@ RE_SKIP = re.compile(r'\\(?:bigskip|medskip|smallskip)')
 
 RE_EQUATION_ENV = re.compile(r'\\begin\{(?:equation)\*?[^}]*\}(.*?)\\end\{(?:equation)\*?[^}]*\}', re.DOTALL)
 RE_MULTILINE_ENV = re.compile(r'\\begin\{(?:align|aligned|gather|gathered)\*?[^}]*\}(.*?)\\end\{(?:align|aligned|gather|gathered)\*?[^}]*\}', re.DOTALL)
+RE_TABULAR_ENV = re.compile(r'\\begin\{tabular\*?\}(?:\[[^\]]*\])?(?:\{[^}]*\})?(.*?)\\end\{tabular\*?\}', re.DOTALL)
+RE_STRUCTURED_MATH_ENV = re.compile(
+    r'\\begin\{(cases|pmatrix|bmatrix|vmatrix|matrix)\}(.*?)\\end\{\1\}',
+    re.DOTALL,
+)
+RE_TABLE_RULES = re.compile(r'\\(?:hline|toprule|midrule|bottomrule|cline\{[^}]*\})')
 RE_DISPLAY_MATH = re.compile(r'\\\[(.*?)\\\]', re.DOTALL)
 RE_INLINE_MATH = re.compile(r'\\\((.*?)\\\)', re.DOTALL)
 RE_DOUBLE_DOLLAR = re.compile(r'\$\$(.*?)\$\$', re.DOTALL)
@@ -103,12 +109,21 @@ SI_UNITS = {
 MATH_REPLACEMENTS = [
     (re.compile(r'\\implies'), r'\Longrightarrow'),
     (re.compile(r'\\iff'), r'\Longleftrightarrow'),
+    (re.compile(r'\\xrightarrow(?:\[[^\]]*\])?\{[^}]*\}'), r'\rightarrow'),
+    (re.compile(r'\\xleftarrow(?:\[[^\]]*\])?\{[^}]*\}'), r'\leftarrow'),
     (re.compile(r'\\le\b'), r'\leq'),
     (re.compile(r'\\ge\b'), r'\geq'),
+    (re.compile(r'\\ne\b'), r'\neq'),
+    (re.compile(r'\\lt\b'), '<'),
+    (re.compile(r'\\gt\b'), '>'),
+    (re.compile(r'\\to\b'), r'\rightarrow'),
+    (re.compile(r'\\gets\b'), r'\leftarrow'),
+    (re.compile(r'\\coloneqq'), ':='),
     (re.compile(r'\\tfrac'), r'\frac'),
     (re.compile(r'\\dfrac'), r'\frac'),
     (re.compile(r'\\cfrac'), r'\frac'),
     (re.compile(r'\\bm\{'), r'\mathbf{'),
+    (re.compile(r'\\mbox\{'), r'\text{'),
     (re.compile(r'\\therefore'), r'\Rightarrow'),
     (re.compile(r'\\because'), r'\Leftarrow'),
     (re.compile(r'\\textless'), '<'),
@@ -117,6 +132,165 @@ MATH_REPLACEMENTS = [
     (re.compile(r'\\lvert|\\rvert'), r'|'),
     (re.compile(r'\\left\.|\\right\.'), r''),
 ]
+
+_ENV_CELL_SYMBOL_SUBS = [
+    (re.compile(r'\\(?:text|mathrm|textrm|operatorname|mbox)\{([^{}]*)\}'), r'\1'),
+    (re.compile(r'\\(?:left|right|displaystyle|quad|qquad)'), ' '),
+    (re.compile(r'\\(?:d|t|c)?frac\{([^{}]*)\}\{([^{}]*)\}'), r'(\1)/(\2)'),
+    (re.compile(r'\\sqrt\{([^{}]*)\}'), r'sqrt(\1)'),
+    (re.compile(r'\\leq\b|\\le\b'), '<='),
+    (re.compile(r'\\geq\b|\\ge\b'), '>='),
+    (re.compile(r'\\neq\b|\\ne\b'), '!='),
+    (re.compile(r'\\approx\b'), '~='),
+    (re.compile(r'\\equiv\b'), '==='),
+    (re.compile(r'\\times\b'), ' x '),
+    (re.compile(r'\\cdot\b'), '*'),
+    (re.compile(r'\\pm\b'), '+/-'),
+    (re.compile(r'\\mp\b'), '-/+'),
+    (re.compile(r'\\infty\b'), 'inf'),
+    (re.compile(r'\\rightarrow\b|\\to\b'), '->'),
+    (re.compile(r'\\leftarrow\b|\\gets\b'), '<-'),
+    (re.compile(r'\\Rightarrow\b|\\Longrightarrow\b'), '=>'),
+    (re.compile(r'\\pi\b'), 'pi'),
+]
+
+
+def _simplify_env_cell(cell: str) -> str:
+    """Convert a cell from a LaTeX matrix/cases/tabular environment into readable plain text."""
+    s = cell.strip()
+    if not s:
+        return ""
+    for pat, repl in _ENV_CELL_SYMBOL_SUBS:
+        s = pat.sub(repl, s)
+    s = s.replace('$', '').replace('{', '').replace('}', '')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def _format_tabular_env(match: re.Match) -> str:
+    """Convert \\begin{tabular}...\\end{tabular} into a readable pipe-delimited text table."""
+    body = match.group(1)
+    raw_rows = re.split(r'\\\\(?:\s*\[[^\]]*\])?', body)
+    rows: List[Tuple[List[str], bool]] = []
+    for raw in raw_rows:
+        had_rule_after = bool(re.search(r'\\(?:hline|midrule)\s*$', raw.strip()))
+        had_rule_before = bool(re.match(r'^\s*\\(?:hline|midrule)', raw))
+        if had_rule_before and rows:
+            prev_cells, _ = rows[-1]
+            rows[-1] = (prev_cells, True)
+        cleaned_raw = RE_TABLE_RULES.sub('', raw).strip()
+        if not cleaned_raw:
+            continue
+        cells = [_simplify_env_cell(c) for c in cleaned_raw.split('&')]
+        rows.append((cells, had_rule_after))
+    if not rows:
+        return ""
+    col_count = max(len(r[0]) for r in rows)
+    widths = [0] * col_count
+    for cells, _ in rows:
+        for idx, c in enumerate(cells):
+            widths[idx] = max(widths[idx], len(c))
+    out_lines: List[str] = []
+    for idx, (cells, rule_after) in enumerate(rows):
+        padded = [
+            (cells[i] if i < len(cells) else "").ljust(widths[i])
+            for i in range(col_count)
+        ]
+        line = " | ".join(padded).rstrip()
+        out_lines.append(line)
+        if rule_after and idx == 0:
+            out_lines.append("-+-".join("-" * max(1, w) for w in widths))
+    return "\n" + "\n".join(out_lines) + "\n"
+
+
+def _format_structured_math_env(env_name: str, body: str) -> str:
+    """Convert cases/matrix/pmatrix/bmatrix/vmatrix into readable multi-line text."""
+    raw_rows = re.split(r'\\\\(?:\s*\[[^\]]*\])?', body)
+    parsed_rows: List[List[str]] = []
+    for raw in raw_rows:
+        raw_clean = raw.strip()
+        if not raw_clean:
+            continue
+        cells = [_simplify_env_cell(c) for c in raw_clean.split('&')]
+        if any(cells):
+            parsed_rows.append(cells)
+    if not parsed_rows:
+        return ""
+
+    if env_name == "cases":
+        lines = []
+        for cells in parsed_rows:
+            if len(cells) >= 2 and cells[1]:
+                lines.append(f"{{ {cells[0]},  {cells[1]}")
+            else:
+                lines.append(f"{{ {'  '.join(c for c in cells if c)}")
+        return "\n".join(lines)
+
+    col_count = max(len(r) for r in parsed_rows)
+    widths = [0] * col_count
+    for cells in parsed_rows:
+        for i, c in enumerate(cells):
+            widths[i] = max(widths[i], len(c))
+    delims = {
+        "pmatrix": ("( ", " )"),
+        "bmatrix": ("[ ", " ]"),
+        "vmatrix": ("| ", " |"),
+        "matrix": ("  ", "  "),
+    }
+    left_d, right_d = delims.get(env_name, ("  ", "  "))
+    lines = []
+    for cells in parsed_rows:
+        padded = [(cells[i] if i < len(cells) else "").rjust(widths[i]) for i in range(col_count)]
+        lines.append(f"{left_d}{'  '.join(padded)}{right_d}")
+    return "\n".join(lines)
+
+
+def _replace_structured_envs_safely(text: str) -> str:
+    """Replace tabular/cases/matrix environments without leaving newlines inside $...$ spans."""
+    text = RE_TABULAR_ENV.sub(_format_tabular_env, text)
+    if not RE_STRUCTURED_MATH_ENV.search(text):
+        return text
+
+    parts = text.split('$')
+    out_parts: List[str] = []
+    for i, part in enumerate(parts):
+        if not RE_STRUCTURED_MATH_ENV.search(part):
+            out_parts.append(part)
+            continue
+        in_math = (i % 2 == 1)
+        if in_math:
+            # Break out of $...$ around each structured env so Matplotlib never gets a multiline math span.
+            pieces: List[str] = []
+            pos = 0
+            for m in RE_STRUCTURED_MATH_ENV.finditer(part):
+                before = part[pos:m.start()].strip()
+                if before:
+                    pieces.append(f"${before}$")
+                formatted = _format_structured_math_env(m.group(1), m.group(2))
+                if formatted:
+                    pieces.append(f"\n{formatted}\n")
+                pos = m.end()
+            after = part[pos:].strip()
+            if after:
+                pieces.append(f"${after}$")
+            # Emit as plain segment (mark boundaries via sentinel handled below)
+            out_parts.append("\x00OUT_MATH\x00" + "".join(pieces) + "\x00END_OUT_MATH\x00")
+        else:
+            out_parts.append(
+                RE_STRUCTURED_MATH_ENV.sub(
+                    lambda m: f"\n{_format_structured_math_env(m.group(1), m.group(2))}\n",
+                    part,
+                )
+            )
+    # Reassemble preserving $ only around untouched math segments
+    rebuilt: List[str] = []
+    for i, p in enumerate(out_parts):
+        if p.startswith("\x00OUT_MATH\x00") and p.endswith("\x00END_OUT_MATH\x00"):
+            rebuilt.append(p[len("\x00OUT_MATH\x00"):-len("\x00END_OUT_MATH\x00")])
+        elif i % 2 == 1:
+            rebuilt.append(f"${p}$")
+        else:
+            rebuilt.append(p)
+    return "".join(rebuilt)
 
 # Precompile SI prefix and unit replacement patterns
 SI_PREFIX_COMPILED = [(re.compile(k), v) for k, v in SI_PREFIXES.items()]
@@ -180,6 +354,10 @@ def clean_ai_latex(text: str) -> str:
     # 5. Section titles to clean headers
     text = RE_SECTION.sub(r'\n**\1**\n', text)
     text = RE_PARAGRAPH.sub(r'\n**\1**\n', text)
+
+    # 5b. Convert tabular, cases, and matrix environments into readable multi-line text
+    #     (avoids shell/pdflatex execution risk and Matplotlib multiline mathtext failures).
+    text = _replace_structured_envs_safely(text)
 
     # 6. Normalize math symbols incompatible with Matplotlib mathtext
     for pat, repl in MATH_REPLACEMENTS:
@@ -329,6 +507,17 @@ def _prepare_render_text(raw_text: str) -> str:
         stripped = line.strip()
         if not stripped:
             output_lines.append("")
+            continue
+        # Preserve column spacing on pre-aligned tables, cases, and matrix rows.
+        if (
+            len(stripped) <= 68
+            and (
+                stripped.startswith(("{ ", "( ", "[ ", "| "))
+                or " | " in stripped
+                or re.fullmatch(r'[-+]+', stripped)
+            )
+        ):
+            output_lines.append(stripped)
             continue
         wrapped = wrap_line_with_math(stripped, max_width=68)
         output_lines.append(wrapped)

@@ -20,7 +20,7 @@ import statistics
 from datetime import datetime, timezone
 from typing import Any
 
-from config import DB_PATH, PROBLEMS_JSON_PATH, PROBLEMS_SQL_PATH
+from config import DB_PATH, BACKUPS_DIR, PROBLEMS_JSON_PATH, PROBLEMS_SQL_PATH
 
 
 class _LoopAwareLock:
@@ -427,13 +427,10 @@ async def init_db():
             await db.execute("DROP INDEX IF EXISTS idx_users_xp")
             p_count = (await (await db.execute("SELECT count(*) FROM problems")).fetchone())[0]
             await db.commit()
-            resequenced = False
-            if p_count > 0:
-                resequenced = await _resequence_internal(db)
 
     if p_count == 0 and PROBLEMS_JSON_PATH.exists():
         await import_problems_from_json()
-    elif resequenced or not PROBLEMS_JSON_PATH.exists() or not PROBLEMS_SQL_PATH.exists():
+    elif not PROBLEMS_JSON_PATH.exists() or not PROBLEMS_SQL_PATH.exists():
         await sync_problems_to_files()
 
 
@@ -449,10 +446,8 @@ async def get_conn() -> aiosqlite.Connection:
 
 
 async def vacuum_db() -> None:
-    """Resequence problem IDs if needed, reclaim unused disk space, and optimize B-tree indexes."""
+    """Reclaim unused disk space and optimize B-tree indexes (keeps problem IDs permanent)."""
     async with _lock:
-        async with _connect() as con:
-            await _resequence_internal(con)
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute("PRAGMA incremental_vacuum")
             await db.execute("PRAGMA optimize")
@@ -787,7 +782,8 @@ async def pick_unsolved_or_random_problem(
     subject: str | None = None,
     min_difficulty: int = 1,
     max_difficulty: int = 10,
-    problem_type: str | None = None
+    problem_type: str | None = None,
+    exclude_id: int | None = None,
 ) -> dict | None:
     """
     Pick a random problem with index-friendly lookup (NOT EXISTS + ID-only sampling).
@@ -802,6 +798,9 @@ async def pick_unsolved_or_random_problem(
     if problem_type:
         where_clauses.append("p.problem_type = ?")
         params.append(problem_type.lower())
+    if exclude_id is not None:
+        where_clauses.append("p.id != ?")
+        params.append(int(exclude_id))
 
     base_where = " AND ".join(where_clauses)
 
@@ -1532,7 +1531,7 @@ async def _resequence_internal(con: aiosqlite.Connection) -> bool:
 
 async def delete_problem_db(pid: int) -> bool:
     """
-    Deletes problem `pid` and all its references, then shifts subsequent IDs down to stay 1..N contiguous.
+    Deletes problem `pid` and all its references. Problem IDs remain permanent (never resequenced).
     """
     async with _lock:
         async with _connect() as db:
@@ -1542,7 +1541,6 @@ async def delete_problem_db(pid: int) -> bool:
 
             await _delete_problem_rows_conn(db, pid)
             await db.commit()
-            await _resequence_internal(db)
 
     await sync_problems_to_files()
     return True
@@ -1610,8 +1608,6 @@ async def remove_approved_source(name: str, delete_problems: bool = False) -> tu
                             await _delete_problem_rows_conn(db, pid)
                             deleted_problems += 1
             await db.commit()
-            if delete_problems and deleted_problems > 0:
-                await _resequence_internal(db)
     if delete_problems and (deleted_problems > 0 or affected_pids):
         await sync_problems_to_files()
     return deleted_source, deleted_problems
@@ -2501,13 +2497,35 @@ async def import_problems_from_json(filepath: Path | str | None = None) -> int:
     return len(ids)
 
 
+def _write_daily_backup(problems_data: list[dict], keep_days: int = 14) -> None:
+    """Write at most one JSON snapshot per UTC day under backups/ and prune older files."""
+    if not problems_data:
+        return
+    BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    target = BACKUPS_DIR / f"problems_{today}.json"
+    if not target.exists():
+        target.write_text(json.dumps(problems_data, indent=2, ensure_ascii=False), encoding="utf-8")
+    snapshots = sorted(BACKUPS_DIR.glob("problems_*.json"), key=lambda p: p.name)
+    for old in snapshots[:-keep_days]:
+        try:
+            old.unlink()
+        except Exception:
+            pass
+
+
 async def sync_problems_to_files():
-    """Syncs the current state of problems in the database to readable JSON and SQL files."""
+    """Syncs the current state of problems in the database to readable JSON, SQL, and a daily local backup."""
     try:
         data = await export_problems_to_json()
         await export_problems_to_sql(problems_data=data)
+        await asyncio.to_thread(_write_daily_backup, data)
     except Exception as e:
-        print(f"[Problem Sync] Warning: failed to sync problems to file: {e}")
+        try:
+            from bot_logger import log_event
+            log_event("BACKUP", f"Failed to sync problems to file: {e}", level="WARNING")
+        except Exception:
+            print(f"[Problem Sync] Warning: failed to sync problems to file: {e}")
 
 
 # ── Profile stats helpers ───────────────────────────────────────────────────

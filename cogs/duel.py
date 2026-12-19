@@ -38,6 +38,7 @@ from config import (
     DEFAULT_ELO, DUEL_EXPIRY_SECONDS, COUNTDOWN_SECONDS, MOD_CHANNEL_ID, ADMIN_ROLE_IDS
 )
 import database as db
+from bot_logger import log_event
 from latex_renderer import render_latex_to_bytesio
 from utils import (
     normalize_answer, is_correct_problem_answer, compute_elo, k_factor,
@@ -1013,6 +1014,7 @@ class DisputeTicketModal(Modal, title="Open Duel Dispute Ticket"):
                 self.parent_view.stop()
 
             tid = await db.create_duel_ticket(self.duel_id, str(self.opponent.id), self.reason_input.value)
+            log_event("DUEL", f"Dispute ticket #{tid} opened on Duel #{self.duel_id} by {self.opponent} ({self.opponent.id})")
 
         embed = discord.Embed(
             title="Duel Dispute Ticket Created",
@@ -1033,7 +1035,7 @@ class DisputeTicketModal(Modal, title="Open Duel Dispute Ticket"):
             admin_ch = next(
                 (ch for ch in guild.text_channels
                  if "admin" in ch.name.lower() or "mod" in ch.name.lower() or "ticket" in ch.name.lower()),
-                interaction.channel,
+                None,
             )
 
         ticket_embed = discord.Embed(
@@ -1053,6 +1055,10 @@ class DisputeTicketModal(Modal, title="Open Duel Dispute Ticket"):
         ticket_view = AdminTicketView(bot=self.bot, ticket_id=tid, duel_id=self.duel_id, winner_id=self.winner.id, opponent_id=self.opponent.id, duel_channel_id=interaction.channel.id, vc=self.vc)
         if admin_ch:
             await admin_ch.send(embed=ticket_embed, view=ticket_view)
+        else:
+            await interaction.channel.send(
+                f"Ticket **#{tid}** saved. No `#admin`/`#mod` channel found — an admin can review it with `/tickets`."
+            )
 
 
 class AdminTicketView(View):
@@ -1226,12 +1232,76 @@ class DuelCog(commands.Cog, name="Duel"):
                         except Exception:
                             pass
         except Exception as e:
-            print(f"[Duel Cleanup Task] Notice: {e}")
+            log_event("DUEL", f"Cleanup task warning: {e}", level="WARNING")
+
+    async def _cleanup_orphaned_ended_channels(self):
+        """One-time startup sweep to remove leftover arena/VC channels from duels that ended before a crash/restart."""
+        try:
+            async with db._lock:
+                async with db._connect() as con:
+                    active_rows = await (await con.execute(
+                        "SELECT voice_channel_id, arena_channel_id FROM duels "
+                        "WHERE status IN ('pending', 'active', 'solution_pending')"
+                    )).fetchall()
+                    active_ids = {str(cid) for r in active_rows for cid in r if cid}
+                    stale_rows = await (await con.execute(
+                        "SELECT id, voice_channel_id, arena_channel_id FROM duels "
+                        "WHERE status IN ('ended', 'cancelled', 'expired') "
+                        "AND (voice_channel_id IS NOT NULL OR arena_channel_id IS NOT NULL)"
+                    )).fetchall()
+
+            cleaned = 0
+            for did, vc_id, arena_id in stale_rows:
+                updates = []
+                if vc_id and str(vc_id) not in active_ids:
+                    ch = self.bot.get_channel(int(vc_id))
+                    if not ch:
+                        try:
+                            ch = await self.bot.fetch_channel(int(vc_id))
+                        except discord.NotFound:
+                            ch = None
+                        except Exception:
+                            ch = False
+                    if ch:
+                        try:
+                            await ch.delete(reason=f"Orphan cleanup for ended duel #{did}")
+                            cleaned += 1
+                        except Exception:
+                            pass
+                    if ch is not False:
+                        updates.append("voice_channel_id = NULL")
+                if arena_id and str(arena_id) not in active_ids:
+                    ch = self.bot.get_channel(int(arena_id))
+                    if not ch:
+                        try:
+                            ch = await self.bot.fetch_channel(int(arena_id))
+                        except discord.NotFound:
+                            ch = None
+                        except Exception:
+                            ch = False
+                    if ch:
+                        try:
+                            await ch.delete(reason=f"Orphan cleanup for ended duel #{did}")
+                            cleaned += 1
+                        except Exception:
+                            pass
+                    if ch is not False:
+                        updates.append("arena_channel_id = NULL")
+                if updates:
+                    async with db._lock:
+                        async with db._connect() as con:
+                            await con.execute(f"UPDATE duels SET {', '.join(updates)} WHERE id = ?", (did,))
+                            await con.commit()
+            if cleaned:
+                log_event("DUEL", f"Startup orphan sweep removed {cleaned} leftover duel channel(s)")
+        except Exception as e:
+            log_event("DUEL", f"Startup orphan channel sweep warning: {e}", level="WARNING")
 
     @duel_cleanup_loop.before_loop
     async def before_cleanup(self):
         try:
             await self.bot.wait_until_ready()
+            await self._cleanup_orphaned_ended_channels()
         except Exception:
             pass
 
@@ -1324,6 +1394,7 @@ class DuelCog(commands.Cog, name="Duel"):
             problem_id=problem["id"],
             best_of=parsed_bo,
         )
+        log_event("DUEL", f"Duel #{duel_id} challenged: {challenger} vs {opponent} (Bo{parsed_bo}, D{min_diff}-D{max_diff}, topic={topic or 'any'})")
 
         embed = discord.Embed(
             title="Duel Challenge",
@@ -1870,6 +1941,7 @@ class DuelCog(commands.Cog, name="Duel"):
             best_of=m_bo,
         )
         await db.set_duel_status(duel_id, "active")
+        log_event("DUEL", f"Queue match Duel #{duel_id}: {opp_user} vs {user} (Bo{m_bo}, D{m_min}-D{m_max}, topic={matched_topic or 'any'})")
         duel = await db.get_duel(duel_id)
 
         topic_disp = matched_topic.replace("_", " ").title() if matched_topic else "Any"
@@ -1903,17 +1975,6 @@ class DuelCog(commands.Cog, name="Duel"):
         return embed
 
     # ── Slash Commands ───────────────────────────────────────────────────────
-
-    @app_commands.command(name="challenge", description="Challenge someone to a duel")
-    @app_commands.describe(
-        opponent="The member to challenge",
-        criteria="Problem criteria (e.g. 1 10, mechanics 5 8, d3 d7, modern physics)",
-        best_of="Series length (default Best of 1)",
-    )
-    @app_commands.choices(best_of=BEST_OF_CHOICES)
-    async def challenge_slash(self, interaction: discord.Interaction, opponent: discord.Member,
-                              criteria: str = None, best_of: int = 1):
-        await self._handle_challenge(interaction.channel, interaction.user, opponent, criteria, best_of=best_of, interaction=interaction)
 
     @app_commands.command(name="duel", description="Challenge someone to a duel")
     @app_commands.describe(

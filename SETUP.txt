@@ -34,6 +34,8 @@
     DAILY_ROLE_ID=0             # matches @daily
     REPORTS_CHANNEL_ID=0        # matches #problem-reports
     FIXERS_ROLE_ID=0            # matches @problem fixers
+    BOT_LOG_CHANNEL_ID=0        # matches #botlog_bot (all logs, errors, events)
+    BOT_LOG_CHANNEL_NAME=botlog_bot
     MOD_CHANNEL_ID=0            # fallback mod/admin channel
     ADMIN_ROLE_IDS=             # comma-separated admin role IDs
 
@@ -49,6 +51,7 @@
     - #bot-pings         (verify/decline notifications to proposers)
     - #daily             (daily curated problem posts + threads)
     - #problem-reports   (flagged problem reports)
+    - #botlog_bot        (centralized startup, command, audit, warning & error logs)
     - #admin             (optional duel dispute tickets)
 
   Roles:
@@ -73,8 +76,9 @@
 
 5. GIT SETUP (VERSION CONTROL)
 -----------------------------------------------------------
-  The .gitignore file excludes .env, temp/, *.db, caches, and
-  unverified pending uploads. Run in the project folder:
+  The .gitignore file excludes .env, temp/, *.db, backups/, caches,
+  unverified pending uploads, and the retired deploy/ mirror folder.
+  Git is the single source of truth; edit only the root project folder.
 
     git init
     git add .
@@ -100,11 +104,17 @@
     !bookmark <id> | !bookmarks [page]
     !myproblems | !problem_stats <id> | !curator <id> | !report <id> <reason>
     !addproblem <stmt> | <ans> | <sol> | <topic> | <diff> [| <sources>] [| <hints>]
-    /addproblem, /addimageproblem, /addmcq, /quickaddproblem
+    /addproblem, /addimageproblem, /addmcq
     !edit <id> <statement|answer|solution|difficulty|topic|sources> <value>
     !profile [@user] | !elo [@user] | !lb
     Duels: !duel, !queue, !leavequeue, !queuestatus, !accept, !reject,
            !submit, !solution, !draw, !resign, !cancel, !duelstatus, !duelhistory
+
+  Answer grading:
+    - MCQ & numerical problems are strictly auto-graded.
+    - Subjective problems support exact/numeric matching, optional SymPy
+      equivalence (if `sympy` is installed), and an ephemeral Self-Check
+      prompt (spoilered official answer + right/missed buttons) on mismatch.
 
   Verifiers / Curators / Admins (see /adminhelp):
     !verify <sub_id>, !unverify <sub_id> <reason>, !unverified [page]

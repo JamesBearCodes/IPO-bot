@@ -1,9 +1,13 @@
+import difflib
+import hashlib
 import os
 import sys
+import traceback
 from pathlib import Path
 import discord
 from discord.ext import commands
 import database as db
+from bot_logger import log_event, setup_bot_logger
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -12,7 +16,10 @@ for p in [str(PROJECT_ROOT), str(PROJECT_ROOT / "db")]:
         sys.path.insert(0, p)
 os.chdir(PROJECT_ROOT)
 
-from config import DISCORD_TOKEN, GUILD_ID, ALLOW_BOT_COMMANDS, ALLOWED_BOT_IDS
+from config import (
+    DISCORD_TOKEN, GUILD_ID, ALLOW_BOT_COMMANDS, ALLOWED_BOT_IDS,
+    LOG_COMMANDS, SYNC_COMMANDS_ON_STARTUP, TEMP_DIR,
+)
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -22,11 +29,12 @@ bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
 
 @bot.event
 async def on_ready():
+        setup_bot_logger(bot)
         if getattr(bot, "_startup_done", False):
-            print(f"Reconnected as {bot.user}")
+            log_event("GATEWAY", f"Reconnected as {bot.user}")
             return
         bot._startup_done = True
-        print("Inside on_ready")
+        log_event("STARTUP", "Initializing database and startup tasks")
         await db.init_db()
         await db.cleanup_stale_duels()
         member_ids = [
@@ -37,34 +45,70 @@ async def on_ready():
         ]
         if member_ids:
             await db.bulk_register_users(member_ids)
-        print("About to try sync")
-        try:
-            if GUILD_ID:
-                guild_object = discord.Object(id=GUILD_ID)
-                bot.tree.copy_global_to(guild=guild_object)
-            
-                try:
-                    # Try to sync to the guild
-                    synced = await bot.tree.sync(guild=guild_object)
-                    # If successful, we can clear global to avoid duplicates
-                    bot.tree.clear_commands(guild=None)
-                    await bot.tree.sync()
-                    print(f"Synced {len(synced)} commands to guild {GUILD_ID} (instant)")
-                except discord.Forbidden:
-                    print(f"\n[!] 403 FORBIDDEN: The bot lacks 'applications.commands' permission in guild {GUILD_ID}.")
-                    print("[!] Local fallback: Using global commands for this session so the bot doesn't break, but PLEASE RE-INVITE the bot with the correct scopes.\n")
-                    # Fallback: don't clear global commands locally so old cached global interactions still trigger our code
-            else:
-                synced = await bot.tree.sync()
-                print(f"Synced {len(synced)} commands globally")
-        except Exception as exc:
-            print(f"Sync error: {exc}")
-        print(f"Logged in as {bot.user}")
+        if SYNC_COMMANDS_ON_STARTUP:
+            try:
+                sig_items = sorted(
+                    f"{c.name}:{c.description}:{getattr(c, 'default_permissions', None)}"
+                    for c in bot.tree.get_commands()
+                )
+                tree_hash = hashlib.sha256(f"{GUILD_ID}|{'||'.join(sig_items)}".encode("utf-8")).hexdigest()
+                hash_file = TEMP_DIR / ".command_tree_hash"
+                prev_hash = hash_file.read_text(encoding="utf-8").strip() if hash_file.exists() else ""
+
+                if GUILD_ID:
+                    guild_object = discord.Object(id=GUILD_ID)
+                    bot.tree.copy_global_to(guild=guild_object)
+
+                if tree_hash == prev_hash:
+                    log_event("STARTUP", f"Slash commands unchanged ({len(sig_items)} commands); skipped redundant sync")
+                elif GUILD_ID:
+                    try:
+                        synced = await bot.tree.sync(guild=guild_object)
+                        bot.tree.clear_commands(guild=None)
+                        await bot.tree.sync()
+                        hash_file.write_text(tree_hash, encoding="utf-8")
+                        log_event("STARTUP", f"Synced {len(synced)} slash commands to guild {GUILD_ID}")
+                    except discord.Forbidden:
+                        log_event("STARTUP", f"403 Forbidden syncing to guild {GUILD_ID}; missing applications.commands scope", level="WARNING")
+                else:
+                    synced = await bot.tree.sync()
+                    hash_file.write_text(tree_hash, encoding="utf-8")
+                    log_event("STARTUP", f"Synced {len(synced)} slash commands globally")
+            except Exception as exc:
+                log_event("STARTUP", f"Slash sync error: {exc}", level="ERROR")
+        else:
+            log_event("STARTUP", "Skipped slash sync (SYNC_COMMANDS_ON_STARTUP=false)")
+        log_event("STARTUP", f"Logged in as {bot.user} (guilds: {len(bot.guilds)}, registered members: {len(member_ids)})")
 
 @bot.event
 async def on_member_join(member: discord.Member):
     if not member.bot:
         await db.get_or_create_user(str(member.id), member.display_name)
+        log_event("MEMBER", f"Joined: {member} ({member.id}) in {member.guild.name}")
+
+
+@bot.event
+async def on_command(ctx: commands.Context):
+    if not LOG_COMMANDS:
+        return
+    loc = f"#{getattr(ctx.channel, 'name', 'DM')}"
+    content = (ctx.message.content or "").replace("\n", " ")[:180]
+    log_event("CMD", f"{ctx.author} ({ctx.author.id}) in {loc}: {content}")
+
+
+@bot.event
+async def on_interaction(interaction: discord.Interaction):
+    if not LOG_COMMANDS:
+        return
+    if interaction.type == discord.InteractionType.application_command and interaction.command:
+        loc = f"#{getattr(interaction.channel, 'name', 'DM')}"
+        log_event("SLASH", f"{interaction.user} ({interaction.user.id}) in {loc}: /{interaction.command.qualified_name}")
+
+
+@bot.event
+async def on_error(event_method: str, *args, **kwargs):
+    tb = traceback.format_exc()
+    log_event("ERROR", f"Unhandled exception in event {event_method}:\n{tb}", level="ERROR")
 
 
 @bot.event
@@ -75,7 +119,7 @@ async def on_message(message: discord.Message):
         if not (ALLOW_BOT_COMMANDS or message.author.id in ALLOWED_BOT_IDS):
             return
         ctx = await bot.get_context(message)
-        if ctx.valid:
+        if ctx.prefix is not None:
             await bot.invoke(ctx)
         return
     await bot.process_commands(message)
@@ -88,9 +132,19 @@ async def on_command_error(ctx, error):
     elif isinstance(error, commands.BadArgument):
         await ctx.send(f"Invalid argument for `{ctx.command.name}`.\nUsage: `{ctx.prefix}{ctx.command.name} {ctx.command.signature}`")
     elif isinstance(error, commands.CommandNotFound):
-        pass
+        invoked = (ctx.invoked_with or "").strip().lower()
+        if len(invoked) >= 3 and invoked.isalpha():
+            candidates = sorted(COMMAND_HELP.keys() | COMMAND_HELP_ALIASES.keys())
+            matches = difflib.get_close_matches(invoked, candidates, n=2, cutoff=0.72)
+            if matches:
+                hint = " or ".join(f"`{ctx.prefix}{m}`" for m in matches)
+                try:
+                    await ctx.send(f"Unknown command `{ctx.prefix}{invoked}`. Did you mean {hint}? (Run `{ctx.prefix}help` for all commands.)")
+                except Exception:
+                    pass
     else:
-        print(f"Error in {ctx.command}: {orig}")
+        tb = "".join(traceback.format_exception(type(orig), orig, orig.__traceback__))
+        log_event("ERROR", f"Prefix cmd !{ctx.command} by {ctx.author} ({ctx.author.id}) failed: {orig}\n{tb[-900:]}", level="ERROR")
         try:
             await ctx.send(f"Command failed: {orig}")
         except Exception:
@@ -100,7 +154,9 @@ async def on_command_error(ctx, error):
 @bot.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error: discord.app_commands.AppCommandError):
     orig = getattr(error, "original", error)
-    print(f"Slash command error: {orig}")
+    cmd_name = interaction.command.qualified_name if interaction.command else "unknown"
+    tb = "".join(traceback.format_exception(type(orig), orig, orig.__traceback__))
+    log_event("ERROR", f"Slash cmd /{cmd_name} by {interaction.user} ({interaction.user.id}) failed: {orig}\n{tb[-900:]}", level="ERROR")
     msg = f"Command failed: {orig}"
     try:
         if interaction.response.is_done():
@@ -159,7 +215,7 @@ def _build_help_embed() -> discord.Embed:
         value="`!profile [@user]` | `!elo [@user]` | `!lb`",
         inline=False,
     )
-    embed.set_footer(text="Slash (/) equivalents exist for most commands | Admins: /adminhelp")
+    embed.set_footer(text="Try !help <command> or !help topics | Admins: /adminhelp")
     return embed
 
 
@@ -200,6 +256,21 @@ COMMAND_HELP: dict[str, dict] = {
         "usage": "`!sources` or `/sources`",
         "desc": "List all approved problem sources.",
         "examples": "`!sources`",
+    },
+    "topics": {
+        "usage": "`!help topics`",
+        "desc": "Valid physics topics and short aliases accepted by `!search`, `!cproblem`, `!problems`, `!mock`, `!addproblem`, and `!edit`.",
+        "notes": (
+            "- `mechanics`: `m`, `mech`, `kinematics`, `rotational`, `nlm`, `wep`\n"
+            "- `thermodynamics`: `th`, `thermo`, `ktg`, `heat`\n"
+            "- `electromagnetism`: `em`, `electrodynamics`, `electrostatics`, `magnetism`\n"
+            "- `waves_optics`: `wo`, `waves`, `optics`, `wave`\n"
+            "- `modern_physics`: `mp`, `modern`, `quantum`, `nuclear`, `atomic`\n"
+            "- `shm`: `shm`, `oscillations`, `oscillation`\n"
+            "- `fluids`: `fl`, `fluid`, `hydrodynamics`\n"
+            "- `gravitation`: `gr`, `gravity`\n"
+            "- `experimental_physics`: `exp`, `experimental`, `errors`"
+        ),
     },
     "daily": {
         "usage": "`!daily [day_id]` (alias: `!potd`) or `/daily`",
@@ -296,11 +367,6 @@ COMMAND_HELP: dict[str, dict] = {
         "usage": "`/addmcq`",
         "desc": "Open a form to submit a 4-option single- or multi-correct MCQ into `#verifiers`.",
         "examples": "`/addmcq`",
-    },
-    "quickaddproblem": {
-        "usage": "`/quickaddproblem`",
-        "desc": "Compact single-field form for proposing a problem.",
-        "examples": "`/quickaddproblem`",
     },
     "edit": {
         "usage": "`!edit <id> <field> <new_value>` or `/edit`",
@@ -512,9 +578,9 @@ async def setup_hook():
     for ext in initial_extensions:
         try:
             await bot.load_extension(ext)
-            print(f"Loaded {ext}")
+            log_event("STARTUP", f"Loaded extension {ext}")
         except Exception as e:
-            print(f"Failed to load extension {ext}: {e}")
+            log_event("STARTUP", f"Failed to load extension {ext}: {e}", level="ERROR")
 
 def main():
     if not DISCORD_TOKEN:

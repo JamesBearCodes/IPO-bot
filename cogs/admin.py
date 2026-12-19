@@ -4,8 +4,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from config import DEFAULT_ELO, DB_PATH, ADMIN_ROLE_IDS, DIAGRAMS_DIR, PROBLEMS_JSON_PATH, PROBLEMS_SQL_PATH
+from config import DEFAULT_ELO, DB_PATH, BACKUPS_DIR, ADMIN_ROLE_IDS, DIAGRAMS_DIR, PROBLEMS_JSON_PATH, PROBLEMS_SQL_PATH
 import database as db
+from bot_logger import log_event
 from utils import resolve_local_image
 
 
@@ -33,6 +34,7 @@ class AdminCog(commands.Cog, name="Admin"):
         return False
 
     @app_commands.command(name="reports", description="View open problem reports")
+    @app_commands.default_permissions(administrator=True)
     async def view_reports(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -49,6 +51,7 @@ class AdminCog(commands.Cog, name="Admin"):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="resolvereport", description="Resolve a problem report")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(
         report_id="Report ID",
         action="'delete_problem' or 'dismiss'",
@@ -79,11 +82,13 @@ class AdminCog(commands.Cog, name="Admin"):
             )
         if deleted_pid is not None:
             _cleanup_problem_diagrams(prob_to_clean)
+        log_event("ADMIN", f"Report #{report_id} resolved ({action}) by {interaction.user} ({interaction.user.id})")
         await interaction.response.send_message(
             f"Report #{report_id} resolved ({action}).", ephemeral=True
         )
 
     @app_commands.command(name="tickets", description="View open duel dispute tickets (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     async def view_tickets(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -101,6 +106,7 @@ class AdminCog(commands.Cog, name="Admin"):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="resolveticket", description="Resolve an open duel dispute ticket (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(
         ticket_id="Duel dispute ticket ID",
         resolution="Outcome: winner, opponent, or draw",
@@ -170,6 +176,7 @@ class AdminCog(commands.Cog, name="Admin"):
                     )
 
     @app_commands.command(name="season_reset", description="Soft-reset all Elo ratings (new season)")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(season_name="Name for the new season")
     async def season_reset(self, interaction: discord.Interaction, season_name: str):
         if not self._is_admin(interaction.user):
@@ -185,8 +192,10 @@ class AdminCog(commands.Cog, name="Admin"):
         await interaction.response.send_message(
             f"Season '{season_name}' started. All ratings soft-reset (averaged with {DEFAULT_ELO})."
         )
+        log_event("ADMIN", f"Season reset '{season_name}' by {interaction.user} ({interaction.user.id})")
 
     @app_commands.command(name="import_bulk", description="Bulk import problems from a JSON file")
+    @app_commands.default_permissions(administrator=True)
     async def import_bulk(self, interaction: discord.Interaction, file: discord.Attachment):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -203,6 +212,7 @@ class AdminCog(commands.Cog, name="Admin"):
         try:
             await file.save(temp_path)
             success_count = await db.import_problems_from_json(temp_path)
+            log_event("ADMIN", f"Bulk imported {success_count} problems from {file.filename} by {interaction.user}")
             await interaction.followup.send(f"Imported {success_count} problems from JSON.", ephemeral=True)
         except Exception as e:
             await interaction.followup.send(f"Import failed: {e}", ephemeral=True)
@@ -211,6 +221,7 @@ class AdminCog(commands.Cog, name="Admin"):
                 os.remove(temp_path)
 
     @app_commands.command(name="export_problems", description="Export problems to local JSON and SQL files (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     async def export_problems_cmd(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -224,6 +235,7 @@ class AdminCog(commands.Cog, name="Admin"):
         )
 
     @app_commands.command(name="vacuum", description="Optimize local SQLite database and sync export files (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     async def vacuum_cmd(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -236,6 +248,7 @@ class AdminCog(commands.Cog, name="Admin"):
         )
 
     @app_commands.command(name="db_backup_status", description="Check local database and diagram storage status")
+    @app_commands.default_permissions(administrator=True)
     async def db_backup_status_cmd(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
@@ -246,15 +259,18 @@ class AdminCog(commands.Cog, name="Admin"):
                 p_count = (await (await con.execute("SELECT count(*) FROM problems")).fetchone())[0]
         db_size_kb = round(DB_PATH.stat().st_size / 1024, 1) if DB_PATH.exists() else 0.0
         diag_count = len([f for f in DIAGRAMS_DIR.iterdir() if f.is_file()]) if DIAGRAMS_DIR.exists() else 0
+        backup_count = len(list(BACKUPS_DIR.glob("problems_*.json"))) if BACKUPS_DIR.exists() else 0
         embed = discord.Embed(title="Local Storage Status", color=discord.Color.green())
         embed.add_field(name="Database Path", value=str(DB_PATH), inline=False)
         embed.add_field(name="Database Size", value=f"{db_size_kb} KB ({len(tables)} tables)", inline=True)
         embed.add_field(name="Problems", value=str(p_count), inline=True)
         embed.add_field(name="Local Diagrams", value=str(diag_count), inline=True)
+        embed.add_field(name="Daily Backups", value=f"{backup_count} snapshot(s) in `backups/`", inline=True)
         embed.add_field(name="Storage Mode", value="Local Only", inline=False)
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @app_commands.command(name="deleteproblem", description="Permanently delete a problem by its ID")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(problem_id="ID of the problem to delete")
     async def deleteproblem(self, interaction: discord.Interaction, problem_id: int):
         if not self._is_admin(interaction.user):
@@ -268,22 +284,26 @@ class AdminCog(commands.Cog, name="Admin"):
         success = await db.delete_problem_db(problem_id)
         if success:
             _cleanup_problem_diagrams(problem)
+            log_event("ADMIN", f"Deleted Problem #{problem_id} by {interaction.user} ({interaction.user.id})")
             await interaction.followup.send(f"Problem #{problem_id} permanently deleted.", ephemeral=True)
         else:
             await interaction.followup.send(f"Failed to delete Problem #{problem_id}.", ephemeral=True)
 
     @app_commands.command(name="addsource", description="Add an approved problem source (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(source_name="Name of the source (e.g. Irodov)")
     async def add_source_cmd(self, interaction: discord.Interaction, source_name: str):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)
         success = await db.add_approved_source(source_name, str(interaction.user.id))
         if success:
+            log_event("ADMIN", f"Added approved source '{source_name}' by {interaction.user}")
             await interaction.response.send_message(f"Source `{source_name}` added to approved sources.", ephemeral=True)
         else:
             await interaction.response.send_message(f"Source `{source_name}` already exists or could not be added.", ephemeral=True)
 
     @app_commands.command(name="deletesource", description="Delete an approved problem source (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     @app_commands.describe(
         source_name="Name of the source to delete",
         delete_problems="Also delete/unlink problems associated with this source (default: False)"
@@ -294,6 +314,7 @@ class AdminCog(commands.Cog, name="Admin"):
         success, p_count = await db.remove_approved_source(source_name, delete_problems=delete_problems)
         if success:
             detail = f" and {p_count} associated problems deleted" if delete_problems else ""
+            log_event("ADMIN", f"Deleted source '{source_name}' (delete_problems={delete_problems}, deleted={p_count}) by {interaction.user}")
             await interaction.response.send_message(f"Source `{source_name}` deleted{detail}.", ephemeral=True)
         else:
             await interaction.response.send_message(f"Source `{source_name}` not found in approved sources.", ephemeral=True)
@@ -306,6 +327,7 @@ class AdminCog(commands.Cog, name="Admin"):
         success, p_count = await db.remove_approved_source(source_name, delete_problems=should_delete)
         if success:
             detail = f" and {p_count} associated problems deleted" if should_delete else ""
+            log_event("ADMIN", f"Deleted source '{source_name}' (delete_problems={should_delete}, deleted={p_count}) by {ctx.author}")
             await ctx.send(f"Source `{source_name}` deleted{detail}.")
         else:
             await ctx.send(f"Source `{source_name}` not found in approved sources.")
@@ -328,6 +350,7 @@ class AdminCog(commands.Cog, name="Admin"):
         await ctx.send(embed=embed)
 
     @app_commands.command(name="adminhelp", description="Show admin and curator commands (Admin only)")
+    @app_commands.default_permissions(administrator=True)
     async def adminhelp_cmd(self, interaction: discord.Interaction):
         if not self._is_admin(interaction.user):
             return await interaction.response.send_message("Admin only.", ephemeral=True)

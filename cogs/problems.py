@@ -1,4 +1,5 @@
 import asyncio
+import difflib
 import io
 import os
 import re
@@ -17,6 +18,7 @@ from config import (
     REPORTS_CHANNEL_ID, FIXERS_ROLE_ID,
 )
 import database as db
+from bot_logger import log_event
 from latex_renderer import render_latex_to_bytesio
 from utils import (
     problem_embed, human_duration, is_correct_problem_answer,
@@ -510,8 +512,13 @@ async def _submit_problem_for_verification(
         await verifiers_ch.send(**send_kwargs)
     except Exception as exc:
         await db.delete_pending_problem(pend_id)
+        log_event("SUBMIT", f"Failed delivering pending #{pend_id} to #{verifiers_ch.name}: {exc}", level="ERROR")
         raise RuntimeError(f"Failed to send submission #{pend_id} to {verifiers_ch.mention}: {exc}") from exc
 
+    log_event(
+        "SUBMIT",
+        f"Pending #{pend_id} queued by {author} ({author.id}) | topic={subject} D{difficulty} type={problem_type} sources={format_sources(resolved_sources)}",
+    )
     return pend_id, verifiers_ch, True
 
 
@@ -996,6 +1003,82 @@ class QuickAddModal(discord.ui.Modal, title="Quick Add Problem"):
             await interaction.followup.send(f"Error: {e}", ephemeral=True)
 
 
+class SelfCheckView(discord.ui.View):
+    """Ephemeral self-check prompt for subjective answers that did not auto-match."""
+
+    def __init__(self, problem_id: int, user_id: str, submitted_answer: str, official_answer: str):
+        super().__init__(timeout=180)
+        self.problem_id = problem_id
+        self.user_id = user_id
+        self.submitted_answer = submitted_answer
+        self.official_answer = official_answer
+        self.message: discord.Message | None = None
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if str(interaction.user.id) != self.user_id:
+            await interaction.response.send_message("Only the person who submitted this answer can use these buttons.", ephemeral=True)
+            return False
+        return True
+
+    def _disable_all(self):
+        for child in self.children:
+            child.disabled = True
+
+    async def on_timeout(self):
+        self._disable_all()
+        if self.message:
+            try:
+                await self.message.edit(view=self)
+            except Exception:
+                pass
+
+    async def _finalize(self, interaction: discord.Interaction, is_correct: bool):
+        key = (self.user_id, self.problem_id)
+        lock = _problem_submit_locks.setdefault(key, asyncio.Lock())
+        async with lock:
+            if await db.has_user_viewed_solution(self.user_id, self.problem_id):
+                self._disable_all()
+                await interaction.response.edit_message(
+                    content="You have already viewed the solution for this problem. Submissions are locked.",
+                    view=self,
+                )
+                return
+            if await db.has_user_solved_problem(self.user_id, self.problem_id):
+                self._disable_all()
+                await interaction.response.edit_message(
+                    content="You have already solved this problem.",
+                    view=self,
+                )
+                return
+            hints_used = await db.get_problem_hint_view_count(self.user_id, self.problem_id)
+            await db.record_problem_attempt(self.user_id, self.problem_id, self.submitted_answer, is_correct, 0, hints_used)
+        if not lock.locked():
+            _problem_submit_locks.pop(key, None)
+
+        self._disable_all()
+        if is_correct:
+            await interaction.response.edit_message(
+                content=(
+                    f"Recorded **Problem #{self.problem_id}** as **solved** (self-checked).\n"
+                    f"You can rate its difficulty using the **Rate** button or `!rate {self.problem_id} <1-10>`."
+                ),
+                view=self,
+            )
+        else:
+            await interaction.response.edit_message(
+                content=f"Recorded an attempt for **Problem #{self.problem_id}**. Try again whenever you are ready.",
+                view=self,
+            )
+
+    @discord.ui.button(label="I Got It Right", style=discord.ButtonStyle.success)
+    async def btn_right(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._finalize(interaction, True)
+
+    @discord.ui.button(label="I Missed It", style=discord.ButtonStyle.danger)
+    async def btn_missed(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._finalize(interaction, False)
+
+
 class ProblemAnswerModal(discord.ui.Modal, title="Submit Answer"):
     answer_text = discord.ui.TextInput(
         label="Your Answer",
@@ -1011,6 +1094,16 @@ class ProblemAnswerModal(discord.ui.Modal, title="Submit Answer"):
     async def on_submit(self, interaction: discord.Interaction):
         pid = self.problem["id"]
         uid = str(interaction.user.id)
+        submitted = self.answer_text.value
+        ptype = (self.problem.get("problem_type") or "").lower()
+        expected_raw = (self.problem.get("answer_latex") or self.problem.get("final_answer") or "").strip()
+        is_strict_auto = (
+            ptype == "mcq"
+            or bool(self.problem.get("correct_option"))
+            or (ptype == "numerical" and self.problem.get("numeric_answer") is not None)
+        )
+        is_subjective_self_check = (not is_strict_auto) and bool(expected_raw)
+
         key = (uid, pid)
         lock = _problem_submit_locks.setdefault(key, asyncio.Lock())
         async with lock:
@@ -1023,12 +1116,32 @@ class ProblemAnswerModal(discord.ui.Modal, title="Submit Answer"):
                 return await interaction.response.send_message("You have already solved this problem.", ephemeral=True)
 
             hints_used = await db.get_problem_hint_view_count(uid, pid)
-            correct = is_correct_problem_answer(self.problem, self.answer_text.value)
-            await db.record_problem_attempt(uid, pid, self.answer_text.value, correct, 0, hints_used)
+            correct = is_correct_problem_answer(self.problem, submitted)
+            # For strict auto-graded problems or exact/symbolic matches, record immediately.
+            # For non-matching subjective problems, let the user self-check before recording a miss.
+            if correct or not is_subjective_self_check:
+                await db.record_problem_attempt(uid, pid, submitted, correct, 0, hints_used)
         if not lock.locked():
             _problem_submit_locks.pop(key, None)
+
         if correct:
             await interaction.response.send_message(f"Correct. Well done, {interaction.user.mention}.", ephemeral=False)
+        elif is_subjective_self_check:
+            view = SelfCheckView(pid, uid, submitted, expected_raw)
+            safe_sub = submitted.replace("||", "")
+            safe_exp = expected_raw.replace("||", "")
+            await interaction.response.send_message(
+                f"Your answer did not match automatically.\n"
+                f"**Your answer:** `{safe_sub}`\n"
+                f"**Official answer (click to reveal):** ||{safe_exp}||\n\n"
+                f"Is your expression/answer mathematically equivalent?",
+                view=view,
+                ephemeral=True,
+            )
+            try:
+                view.message = await interaction.original_response()
+            except Exception:
+                pass
         else:
             await interaction.response.send_message("Incorrect answer. Try again.", ephemeral=True)
 
@@ -1048,6 +1161,7 @@ class ReportProblemModal(discord.ui.Modal, title="Report Problem"):
 
     async def on_submit(self, interaction: discord.Interaction):
         rid = await db.create_problem_report(self.problem_id, str(interaction.user.id), self.reason.value.strip())
+        log_event("REPORT", f"Report #{rid} on Problem #{self.problem_id} by {interaction.user} ({interaction.user.id}): {self.reason.value.strip()[:120]}")
         embed = discord.Embed(
             title="Problem Reported",
             description=f"**Report #{rid}** for Problem `#{self.problem_id}` by {interaction.user.mention}\n**Reason:** {self.reason.value.strip()}",
@@ -1141,7 +1255,7 @@ class ProblemView(discord.ui.View):
         solved = await db.has_user_solved_problem(str(interaction.user.id), problem["id"])
         if not self._is_proof_problem(problem) and not solved and len(hints) > 0 and used < len(hints):
             return await interaction.response.send_message(
-                f"The official solution unlocks after solving the problem or viewing all available hints ({used}/{len(hints)} viewed).",
+                f"The official solution unlocks after solving the problem or viewing all available hints ({used}/{len(hints)} viewed). Click **Hint** or **Mark Solved** first.",
                 ephemeral=True,
             )
         sol_img = problem.get("solution_image_url")
@@ -1184,9 +1298,10 @@ class ProblemView(discord.ui.View):
         embed.add_field(name="Solved", value=str(stats["times_solved"]), inline=True)
         embed.add_field(name="Solve Rate", value=f"{stats['solve_rate']}%", inline=True)
         embed.add_field(name="Hints Revealed", value=str(stats["hints_revealed"]), inline=True)
+        rc = rstats["rating_count"]
         rating_val = (
-            f"{rstats['median_rating']}/10 ({rstats['rating_count']} votes)"
-            if rstats["rating_count"] > 0
+            f"{rstats['median_rating']}/10 ({rc} {'vote' if rc == 1 else 'votes'})"
+            if rc > 0
             else "Unrated"
         )
         embed.add_field(name="Community Rating (Median)", value=rating_val, inline=True)
@@ -1231,6 +1346,129 @@ class ProblemView(discord.ui.View):
             f"Added Problem #{problem['id']} to your To-Do list. View with `/mylist` or `!mylist todo`.",
             ephemeral=True,
         )
+
+    @discord.ui.button(label="Rate", style=discord.ButtonStyle.secondary, custom_id="prob_btn_rate", row=1)
+    async def btn_rate(self, interaction: discord.Interaction, button: discord.ui.Button):
+        problem = await self._resolve_problem(interaction)
+        if not problem:
+            return await interaction.response.send_message("Problem not found.", ephemeral=True)
+        if not await db.has_user_solved_problem(str(interaction.user.id), problem["id"]):
+            return await interaction.response.send_message(
+                "Solve this problem (or click **Mark Solved**) before rating it.",
+                ephemeral=True,
+            )
+        await interaction.response.send_modal(RateProblemModal(problem["id"]))
+
+    @discord.ui.button(label="Next Unsolved", style=discord.ButtonStyle.primary, custom_id="prob_btn_next", row=1)
+    async def btn_next(self, interaction: discord.Interaction, button: discord.ui.Button):
+        problem = await self._resolve_problem(interaction)
+        if not problem:
+            return await interaction.response.send_message("Problem not found.", ephemeral=True)
+        try:
+            diff = int(problem.get("difficulty") or 5)
+        except (ValueError, TypeError):
+            diff = 5
+        subj = problem.get("subject")
+        uid = str(interaction.user.id)
+        cur_id = int(problem["id"])
+        nxt = await db.pick_unsolved_or_random_problem(
+            user_id=uid, subject=subj, min_difficulty=max(1, diff - 1), max_difficulty=min(10, diff + 1), exclude_id=cur_id
+        )
+        if not nxt and subj:
+            nxt = await db.pick_unsolved_or_random_problem(
+                user_id=uid, subject=subj, min_difficulty=1, max_difficulty=10, exclude_id=cur_id
+            )
+        if not nxt:
+            nxt = await db.pick_unsolved_or_random_problem(
+                user_id=uid, subject=None, min_difficulty=1, max_difficulty=10, exclude_id=cur_id
+            )
+        if not nxt:
+            return await interaction.response.send_message("No other problems are available right now.", ephemeral=True)
+        await interaction.response.defer()
+        await send_problem_presentation(interaction.channel, nxt, followup_target=interaction.followup)
+
+
+class RateProblemModal(discord.ui.Modal, title="Rate Problem (1-10)"):
+    rating = discord.ui.TextInput(
+        label="Quality rating (1 to 10)",
+        style=discord.TextStyle.short,
+        placeholder="e.g. 8",
+        max_length=2,
+        required=True,
+    )
+
+    def __init__(self, problem_id: int):
+        super().__init__()
+        self.problem_id = problem_id
+
+    async def on_submit(self, interaction: discord.Interaction):
+        raw = self.rating.value.strip()
+        if not raw.isdigit() or not (1 <= int(raw) <= 10):
+            return await interaction.response.send_message("Rating must be an integer between 1 and 10.", ephemeral=True)
+        val = int(raw)
+        try:
+            await db.rate_problem(str(interaction.user.id), self.problem_id, val)
+            stats = await db.get_problem_rating_stats(self.problem_id)
+            rc = stats["rating_count"]
+            await interaction.response.send_message(
+                f"Rated Problem #{self.problem_id} **{val}/10**. Community Median: **{stats['median_rating']}/10** ({rc} {'rating' if rc == 1 else 'ratings'}).",
+                ephemeral=True,
+            )
+        except Exception as exc:
+            await interaction.response.send_message(f"Error rating problem: {exc}", ephemeral=True)
+
+
+class SimplePaginatorView(discord.ui.View):
+    """Lightweight Prev/Next button paginator shown only when total_pages > 1."""
+
+    def __init__(self, page: int, total_pages: int, fetch_page, owner_id: int | None = None, verify_only: bool = False):
+        super().__init__(timeout=300)
+        self.page = page
+        self.total_pages = max(1, total_pages)
+        self.fetch_page = fetch_page
+        self.owner_id = owner_id
+        self.verify_only = verify_only
+        self._sync_buttons()
+
+    def _sync_buttons(self):
+        self.prev_btn.disabled = self.page <= 1
+        self.page_btn.label = f"Page {self.page}/{self.total_pages}"
+        self.next_btn.disabled = self.page >= self.total_pages
+
+    async def _check_access(self, interaction: discord.Interaction) -> bool:
+        if self.verify_only and not _member_can_verify(interaction.user):
+            await interaction.response.send_message("Only Verifiers or Admins can browse this list.", ephemeral=True)
+            return False
+        if self.owner_id is not None and interaction.user.id != self.owner_id:
+            await interaction.response.send_message("Only the person who opened this list can turn pages.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Prev", style=discord.ButtonStyle.secondary)
+    async def prev_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not await self._check_access(interaction):
+            return
+        self.page = max(1, self.page - 1)
+        embed, total_pages = await self.fetch_page(self.page)
+        self.total_pages = max(1, total_pages)
+        self.page = min(self.page, self.total_pages)
+        self._sync_buttons()
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="Page 1/1", style=discord.ButtonStyle.secondary, disabled=True)
+    async def page_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer()
+
+    @discord.ui.button(label="Next", style=discord.ButtonStyle.secondary)
+    async def next_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not await self._check_access(interaction):
+            return
+        self.page = min(self.total_pages, self.page + 1)
+        embed, total_pages = await self.fetch_page(self.page)
+        self.total_pages = max(1, total_pages)
+        self.page = min(self.page, self.total_pages)
+        self._sync_buttons()
+        await interaction.response.edit_message(embed=embed, view=self)
 
 
 # ── Presentation Helpers ─────────────────────────────────────────────────────
@@ -1322,7 +1560,8 @@ class ProblemCog(commands.Cog, name="Problems"):
                 f"Usage: `{ctx.prefix}addproblem <statement> | <answer or blank> | <solution> | <topic> | <D1-D10> [| <sources>] [| <hints>]`\n"
                 "Multiple sources: separate with `;` (e.g. `Irodov #1.19; Krotov #2.4`).\n"
                 "Multiple hints: separate with `;;` (up to 3).\n"
-                f"Example: `{ctx.prefix}addproblem A ball falls from height h. Find v. | sqrt(2gh) | Energy gives mgh=mv^2/2. | mech | D2 | Irodov #1.1; Krotov #1.2 | Use energy conservation`"
+                f"Example: `{ctx.prefix}addproblem A ball falls from height h. Find v. | sqrt(2gh) | Energy gives mgh=mv^2/2. | mech | D2 | Irodov #1.1; Krotov #1.2 | Use energy conservation`\n"
+                "Prefer a popup form? Use `/addproblem` (or `/addimageproblem` for images)."
             )
 
         parts = [p.strip() for p in payload.split("|")]
@@ -1394,10 +1633,6 @@ class ProblemCog(commands.Cog, name="Problems"):
             f"Submission **#{pend_id}**{src_txt} (`{CANONICAL_TOPIC_NAMES[topic]}`, `D{difficulty}`) "
             f"sent to {ver_ch.mention} for verification."
         )
-
-    @app_commands.command(name="quickaddproblem", description="Quickly add a problem in a single form")
-    async def quickaddproblem(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(QuickAddModal())
 
     @app_commands.command(name="addimageproblem", description="Propose an image-based problem (opens modal immediately)")
     @app_commands.describe(image="The problem image (PNG/JPG)")
@@ -1487,6 +1722,7 @@ class ProblemCog(commands.Cog, name="Problems"):
             return await ctx.send(f"Problem #{problem_id} not found.")
 
         rid = await db.create_problem_report(problem_id, str(ctx.author.id), reason.strip())
+        log_event("REPORT", f"Report #{rid} on Problem #{problem_id} by {ctx.author} ({ctx.author.id}): {reason.strip()[:120]}")
 
         target_ch = await _resolve_channel(
             ctx.guild, REPORTS_CHANNEL_ID or MOD_CHANNEL_ID, ("problem reports", "problem_reports", "reports")
@@ -1528,9 +1764,10 @@ class ProblemCog(commands.Cog, name="Problems"):
         embed.add_field(name="Solve Rate", value=f"{stats['solve_rate']}%", inline=True)
         embed.add_field(name="Avg Time (s)", value=str(stats.get("average_seconds", 0)), inline=True)
         embed.add_field(name="Hints Revealed", value=stats.get("hints_revealed", 0), inline=True)
+        rc = rstats["rating_count"]
         rating_val = (
-            f"{rstats['median_rating']}/10 ({rstats['rating_count']} votes)"
-            if rstats["rating_count"] > 0
+            f"{rstats['median_rating']}/10 ({rc} {'vote' if rc == 1 else 'votes'})"
+            if rc > 0
             else "Unrated"
         )
         embed.add_field(name="Community Rating (Median)", value=rating_val, inline=True)
@@ -1576,6 +1813,7 @@ class ProblemCog(commands.Cog, name="Problems"):
         if success:
             if old_ref and old_ref != local_path:
                 _delete_local_diagram(old_ref)
+            log_event("IMAGE", f"Attached image to Problem #{problem_id} by {interaction.user}")
             await interaction.followup.send(f"Image saved locally and attached to Problem #{problem_id}.", ephemeral=False)
         else:
             _delete_local_diagram(local_path)
@@ -1594,6 +1832,7 @@ class ProblemCog(commands.Cog, name="Problems"):
         success = await db.remove_problem_image(problem_id)
         if success:
             _delete_local_diagram(old_ref)
+            log_event("IMAGE", f"Removed image from Problem #{problem_id} by {interaction.user}")
             await interaction.response.send_message(f"Image removed from Problem #{problem_id}.", ephemeral=True)
         else:
             await interaction.response.send_message(f"Problem #{problem_id} not found or had no image.", ephemeral=True)
@@ -1621,6 +1860,7 @@ class ProblemCog(commands.Cog, name="Problems"):
         if success:
             if old_ref and old_ref != local_path:
                 _delete_local_diagram(old_ref)
+            log_event("IMAGE", f"Attached solution image to Problem #{problem_id} by {interaction.user}")
             await interaction.followup.send(f"Solution image saved locally and attached to Problem #{problem_id}.", ephemeral=False)
         else:
             _delete_local_diagram(local_path)
@@ -1639,8 +1879,9 @@ class ProblemCog(commands.Cog, name="Problems"):
         try:
             await db.rate_problem(str(interaction.user.id), problem_id, rating)
             stats = await db.get_problem_rating_stats(problem_id)
+            rc = stats["rating_count"]
             await interaction.response.send_message(
-                f"Rated Problem #{problem_id} **{rating}/10**. Community Median: **{stats['median_rating']}/10** ({stats['rating_count']} ratings).",
+                f"Rated Problem #{problem_id} **{rating}/10**. Community Median: **{stats['median_rating']}/10** ({rc} {'rating' if rc == 1 else 'ratings'}).",
                 ephemeral=True,
             )
         except Exception as e:
@@ -1707,16 +1948,18 @@ class ProblemCog(commands.Cog, name="Problems"):
         try:
             await db.rate_problem(str(ctx.author.id), problem_id, rating)
             stats = await db.get_problem_rating_stats(problem_id)
-            await ctx.send(f"Rated Problem #{problem_id} **{rating}/10**. Community Median: **{stats['median_rating']}/10** ({stats['rating_count']} ratings).")
+            rc = stats["rating_count"]
+            await ctx.send(f"Rated Problem #{problem_id} **{rating}/10**. Community Median: **{stats['median_rating']}/10** ({rc} {'rating' if rc == 1 else 'ratings'}).")
         except Exception as e:
             await ctx.send(f"Error rating problem: {e}")
 
     @commands.command(name="problem")
     async def cmd_problem(self, ctx, *args: str):
         """Fetch an exact problem by numeric ID. Usage: !problem <problem_id>"""
-        if len(args) != 1 or not args[0].isdigit():
+        raw_id = args[0].lstrip("#") if len(args) == 1 else ""
+        if len(args) != 1 or not raw_id.isdigit():
             return await ctx.send(f"Invalid syntax. Usage: `{ctx.prefix}problem <problem_id>` (e.g. `{ctx.prefix}problem 18`)")
-        problem_id = int(args[0])
+        problem_id = int(raw_id)
         problem = await db.get_problem(problem_id)
         if not problem:
             return await ctx.send(f"Problem #{problem_id} not found.")
@@ -1742,7 +1985,8 @@ class ProblemCog(commands.Cog, name="Problems"):
             topic_str = f" in topic `{topic}`" if topic else ""
             return await ctx.send(
                 f"No problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit} "
-                f"and rating >= {min_rating}/10 (min {min_ratings_count} ratings)."
+                f"and rating >= {min_rating}/10 (min {min_ratings_count} ratings). "
+                "Try lowering the rating filter or running `!problems` to browse."
             )
 
         await send_problem_presentation(ctx, problem)
@@ -1755,17 +1999,25 @@ class ProblemCog(commands.Cog, name="Problems"):
         if not source_problem:
             problem = await db.pick_random_problem_by_source(source)
             if not problem:
-                return await ctx.send(f"No problems found for source `{source}`.")
+                approved = await db.get_approved_sources()
+                close = difflib.get_close_matches(source, approved, n=2, cutoff=0.55)
+                hint = f" Did you mean: {', '.join(f'`{s}`' for s in close)}?" if close else " Run `!sources` to see approved names."
+                return await ctx.send(f"No problems found for source `{source}`.{hint}")
             return await send_problem_presentation(ctx, problem)
 
         problem = await db.get_problem_by_source(source, source_problem)
         if not problem:
-            return await ctx.send(f"Problem not found for `{source}` #{source_problem}.")
+            approved = await db.get_approved_sources()
+            close = difflib.get_close_matches(source, approved, n=2, cutoff=0.55)
+            hint = f" Did you mean source: {', '.join(f'`{s}`' for s in close)}?" if close else ""
+            return await ctx.send(f"Problem not found for `{source}` #{source_problem}.{hint}")
         await send_problem_presentation(ctx, problem)
 
     @commands.command(name="search")
     async def cmd_search(self, ctx, *args: str):
         """Find a random unsolved problem by difficulty range and topic. Usage: !search [lower] [upper] [topic]"""
+        if len(args) == 1 and args[0].lower() in ("help", "?", "topics"):
+            return await ctx.send(f"Usage: `{ctx.prefix}search [min_diff] [max_diff] [topic]`\n{valid_topics_help_text()}")
         try:
             lower_limit, upper_limit, topic = parse_problem_args(*args)
         except ValueError as exc:
@@ -1780,7 +2032,10 @@ class ProblemCog(commands.Cog, name="Problems"):
 
         if not problem:
             topic_str = f" in topic `{topic}`" if topic else ""
-            return await ctx.send(f"No problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit}.")
+            return await ctx.send(
+                f"No problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit}. "
+                "Try widening the range or run `!problems` to browse."
+            )
 
         await send_problem_presentation(ctx, problem)
 
@@ -1834,9 +2089,9 @@ class ProblemCog(commands.Cog, name="Problems"):
         await interaction.response.defer()
         await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)
 
-    async def _build_problems_list_embed(self, subject: str | None = None, difficulty: int | None = None,
-                                         problem_type: str | None = None, source: str | None = None,
-                                         search: str | None = None, page: int = 1) -> discord.Embed:
+    async def _build_problems_list_page(self, subject: str | None = None, difficulty: int | None = None,
+                                        problem_type: str | None = None, source: str | None = None,
+                                        search: str | None = None, page: int = 1) -> tuple[discord.Embed, int]:
         per_page = 10
         page = max(1, page)
         offset = (page - 1) * per_page
@@ -1869,7 +2124,7 @@ class ProblemCog(commands.Cog, name="Problems"):
                 )
             embed.description = "\n".join(lines)
         embed.set_footer(text=f"Page {page}/{total_pages} | Use /problem <id> or !problem <id> to open a problem")
-        return embed
+        return embed, total_pages
 
     @app_commands.command(name="problems", description="Browse and filter problems in the bank")
     @app_commands.describe(
@@ -1884,10 +2139,18 @@ class ProblemCog(commands.Cog, name="Problems"):
     async def slash_problems(self, interaction: discord.Interaction, topic: str = None, difficulty: int = None,
                              problem_type: str = None, source: str = None, search: str = None, page: int = 1):
         try:
-            embed = await self._build_problems_list_embed(topic, difficulty, problem_type, source, search, page)
+            embed, total_pages = await self._build_problems_list_page(topic, difficulty, problem_type, source, search, page)
         except ValueError as exc:
             return await interaction.response.send_message(str(exc), ephemeral=True)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        view = (
+            SimplePaginatorView(
+                page, total_pages,
+                lambda p: self._build_problems_list_page(topic, difficulty, problem_type, source, search, p),
+                owner_id=interaction.user.id,
+            )
+            if total_pages > 1 else None
+        )
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @commands.command(name="problems")
     async def cmd_problems(self, ctx, page_or_topic: str = None, page: int = 1):
@@ -1899,10 +2162,17 @@ class ProblemCog(commands.Cog, name="Problems"):
             else:
                 topic = page_or_topic
         try:
-            embed = await self._build_problems_list_embed(subject=topic, page=page)
+            embed, total_pages = await self._build_problems_list_page(subject=topic, page=page)
         except ValueError as exc:
             return await ctx.send(str(exc))
-        await ctx.send(embed=embed)
+        view = (
+            SimplePaginatorView(
+                page, total_pages,
+                lambda p: self._build_problems_list_page(subject=topic, page=p),
+            )
+            if total_pages > 1 else None
+        )
+        await ctx.send(embed=embed, view=view)
 
     async def _apply_problem_edit(self, problem_id: int, field: str, new_value: str) -> tuple[bool, str]:
         field = field.lower().strip()
@@ -1997,6 +2267,8 @@ class ProblemCog(commands.Cog, name="Problems"):
             return await ctx.send("Permission denied. You can only edit problems you proposed or have the Problem Fixers role.")
 
         _ok, msg = await self._apply_problem_edit(problem_id, field, new_value)
+        if _ok:
+            log_event("EDIT", f"Problem #{problem_id} field='{field}' updated by {ctx.author} ({ctx.author.id})")
         await ctx.send(msg)
 
     async def _curate_from_attachment(self, file: discord.Attachment) -> int | None:
@@ -2048,6 +2320,7 @@ class ProblemCog(commands.Cog, name="Problems"):
                 return await interaction.response.send_message(perm_err, ephemeral=True)
 
             await db.curate_problem(target_pid, curate_type, seq_id, str(interaction.user.id))
+            log_event("CURATE", f"Daily #{seq_id} -> Problem #{target_pid} by {interaction.user} in #{daily_ch.name}")
             header_msg = f"{daily_role.mention} **Daily Problem #{seq_id}** — Problem #{target_pid}"
             mentions = discord.AllowedMentions(roles=[daily_role], users=False, everyone=False)
 
@@ -2076,6 +2349,7 @@ class ProblemCog(commands.Cog, name="Problems"):
             return
 
         await db.curate_problem(target_pid, curate_type, seq_id, str(interaction.user.id))
+        log_event("CURATE", f"{curate_type.title()} #{seq_id} -> Problem #{target_pid} by {interaction.user}")
         await interaction.response.send_message(
             f"Curated Problem #{target_pid} as **{curate_type.title()} Problem #{seq_id}**.",
             ephemeral=False,
@@ -2192,6 +2466,7 @@ class ProblemCog(commands.Cog, name="Problems"):
         if not problem:
             return await interaction.response.send_message(f"Problem #{problem_id} not found.", ephemeral=True)
         rid = await db.create_problem_report(problem_id, str(interaction.user.id), reason.strip())
+        log_event("REPORT", f"Report #{rid} on Problem #{problem_id} by {interaction.user} ({interaction.user.id}): {reason.strip()[:120]}")
         embed = discord.Embed(
             title="Problem Reported",
             description=f"**Report #{rid}** for Problem `#{problem_id}` by {interaction.user.mention}\n**Reason:** {reason.strip()}",
@@ -2229,9 +2504,11 @@ class ProblemCog(commands.Cog, name="Problems"):
             return await interaction.response.send_message("Permission denied. You can only edit problems you proposed or have the Problem Fixers role.", ephemeral=True)
 
         ok, msg = await self._apply_problem_edit(problem_id, field, new_value)
+        if ok:
+            log_event("EDIT", f"Problem #{problem_id} field='{field}' updated by {interaction.user} ({interaction.user.id})")
         await interaction.response.send_message(msg, ephemeral=not ok)
 
-    async def _build_bookmarks_embed(self, user: discord.User | discord.Member, page: int = 1) -> discord.Embed:
+    async def _build_bookmarks_page(self, user: discord.User | discord.Member, page: int = 1) -> tuple[discord.Embed, int]:
         per_page = 10
         page = max(1, page)
         offset = (page - 1) * per_page
@@ -2249,7 +2526,7 @@ class ProblemCog(commands.Cog, name="Problems"):
                 lines.append(f"`#{p['id']}` {status_tag} — ||{topic_lbl}|| | ||D{p['difficulty']}|| | ||{src}||")
             embed.description = "\n".join(lines)
         embed.set_footer(text=f"Page {page}/{total_pages} | Open any problem with !problem <id>")
-        return embed
+        return embed, total_pages
 
     @app_commands.command(name="bookmark", description="Save or remove a problem from your personal bookmarks")
     @app_commands.describe(problem_id="Numeric ID of the problem")
@@ -2266,9 +2543,10 @@ class ProblemCog(commands.Cog, name="Problems"):
     @commands.command(name="bookmark", aliases=["save", "unbookmark"])
     async def cmd_bookmark(self, ctx, *args: str):
         """Toggle a problem bookmark. Usage: !bookmark <problem_id>"""
-        if len(args) != 1 or not args[0].isdigit():
+        raw_id = args[0].lstrip("#") if len(args) == 1 else ""
+        if len(args) != 1 or not raw_id.isdigit():
             return await ctx.send(f"Usage: `{ctx.prefix}bookmark <problem_id>` (e.g. `{ctx.prefix}bookmark 18`)")
-        problem_id = int(args[0])
+        problem_id = int(raw_id)
         problem = await db.get_problem(problem_id)
         if not problem:
             return await ctx.send(f"Problem #{problem_id} not found.")
@@ -2281,14 +2559,22 @@ class ProblemCog(commands.Cog, name="Problems"):
     @app_commands.command(name="bookmarks", description="View your bookmarked problems")
     @app_commands.describe(page="Page number (default 1)")
     async def slash_bookmarks(self, interaction: discord.Interaction, page: int = 1):
-        embed = await self._build_bookmarks_embed(interaction.user, page=page)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        embed, total_pages = await self._build_bookmarks_page(interaction.user, page=page)
+        view = (
+            SimplePaginatorView(page, total_pages, lambda p: self._build_bookmarks_page(interaction.user, page=p), owner_id=interaction.user.id)
+            if total_pages > 1 else None
+        )
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @commands.command(name="bookmarks", aliases=["saved"])
     async def cmd_bookmarks(self, ctx, page: int = 1):
         """View your bookmarked problems. Usage: !bookmarks [page]"""
-        embed = await self._build_bookmarks_embed(ctx.author, page=page)
-        await ctx.send(embed=embed)
+        embed, total_pages = await self._build_bookmarks_page(ctx.author, page=page)
+        view = (
+            SimplePaginatorView(page, total_pages, lambda p: self._build_bookmarks_page(ctx.author, page=p), owner_id=ctx.author.id)
+            if total_pages > 1 else None
+        )
+        await ctx.send(embed=embed, view=view)
 
     async def _execute_verify(
         self,
@@ -2328,8 +2614,10 @@ class ProblemCog(commands.Cog, name="Problems"):
                 allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
             )
         except Exception as exc:
+            log_event("VERIFY", f"Published Problem #{live_pid} (from #{pending_id}), failed pinging in #{bot_pings_ch.name}: {exc}", level="ERROR")
             return False, f"Published as **Problem #{live_pid}**, but failed to ping proposer in {bot_pings_ch.mention}: {exc}"
 
+        log_event("VERIFY", f"Approved pending #{pending_id} -> Problem #{live_pid} by {actor} ({actor.id})")
         return True, f"Verified Submission #{pending_id} -> published as **Problem #{live_pid}**. Proposer notified in {bot_pings_ch.mention}."
 
     async def _execute_unverify(
@@ -2373,8 +2661,10 @@ class ProblemCog(commands.Cog, name="Problems"):
                 allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
             )
         except Exception as exc:
+            log_event("UNVERIFY", f"Declined pending #{pending_id}, failed pinging in #{bot_pings_ch.name}: {exc}", level="ERROR")
             return False, f"Declined Submission #{pending_id}, but failed to ping proposer in {bot_pings_ch.mention}: {exc}"
 
+        log_event("UNVERIFY", f"Declined pending #{pending_id} by {actor} ({actor.id}) reason={clean_reason[:120]}")
         return True, f"Declined Submission #{pending_id}. Proposer notified in {bot_pings_ch.mention}."
 
     def _build_pending_embed(self, rows: list[dict], total: int, page: int = 1, per_page: int = 10) -> discord.Embed:
@@ -2438,35 +2728,30 @@ class ProblemCog(commands.Cog, name="Problems"):
         _ok, msg = await self._execute_unverify(interaction.guild, interaction.channel, interaction.user, submission_id, reason)
         await interaction.followup.send(msg, ephemeral=True)
 
+    async def _fetch_pending_page(self, page: int) -> tuple[discord.Embed, int]:
+        per_page = 10
+        page = max(1, page)
+        rows, total = await db.get_pending_problems_page("pending", limit=per_page, offset=(page - 1) * per_page)
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        return self._build_pending_embed(rows, total, page=page, per_page=per_page), total_pages
+
     @commands.command(name="unverified", aliases=["pending"])
     async def cmd_unverified(self, ctx, page: int = 1):
         """List 10 oldest unverified problems and their IDs. Usage: !unverified [page]"""
         if not _member_can_verify(ctx.author):
             return await ctx.send("Permission denied. Only Verifiers or Admins can view unverified submissions.")
-        page = max(1, page)
-        per_page = 10
-        rows, total = await db.get_pending_problems_page("pending", limit=per_page, offset=(page - 1) * per_page)
-        await ctx.send(embed=self._build_pending_embed(rows, total, page=page, per_page=per_page))
+        embed, total_pages = await self._fetch_pending_page(page)
+        view = SimplePaginatorView(page, total_pages, self._fetch_pending_page, verify_only=True) if total_pages > 1 else None
+        await ctx.send(embed=embed, view=view)
 
     @app_commands.command(name="unverified", description="List 10 oldest unverified problems (Verifiers/Admin)")
     @app_commands.describe(page="Page number (default 1)")
     async def slash_unverified(self, interaction: discord.Interaction, page: int = 1):
         if not _member_can_verify(interaction.user):
             return await interaction.response.send_message("Permission denied. Only Verifiers or Admins can view unverified submissions.", ephemeral=True)
-        page = max(1, page)
-        per_page = 10
-        rows, total = await db.get_pending_problems_page("pending", limit=per_page, offset=(page - 1) * per_page)
-        await interaction.response.send_message(embed=self._build_pending_embed(rows, total, page=page, per_page=per_page), ephemeral=True)
-
-    @app_commands.command(name="pending", description="List 10 oldest unverified problems (Verifiers/Admin)")
-    @app_commands.describe(page="Page number (default 1)")
-    async def slash_pending(self, interaction: discord.Interaction, page: int = 1):
-        if not _member_can_verify(interaction.user):
-            return await interaction.response.send_message("Permission denied. Only Verifiers or Admins can view unverified submissions.", ephemeral=True)
-        page = max(1, page)
-        per_page = 10
-        rows, total = await db.get_pending_problems_page("pending", limit=per_page, offset=(page - 1) * per_page)
-        await interaction.response.send_message(embed=self._build_pending_embed(rows, total, page=page, per_page=per_page), ephemeral=True)
+        embed, total_pages = await self._fetch_pending_page(page)
+        view = SimplePaginatorView(page, total_pages, self._fetch_pending_page, verify_only=True) if total_pages > 1 else None
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     # ── MODS-Inspired Study Tracking & Mock Sets ─────────────────────────────
 
@@ -2547,6 +2832,13 @@ class ProblemCog(commands.Cog, name="Problems"):
         await db.set_problem_mark(str(ctx.author.id), problem_id, "todo")
         await ctx.send(f"Added Problem #{problem_id} to your **To-Do** list.")
 
+    async def _fetch_marks_page(self, user: discord.User | discord.Member, status: str, page: int) -> tuple[discord.Embed, int]:
+        per_page = 10
+        page = max(1, page)
+        rows, total = await db.get_problem_marks(str(user.id), status=status, limit=per_page, offset=(page - 1) * per_page)
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        return self._build_marks_embed(user, rows, total, status=status.lower(), page=page, per_page=per_page), total_pages
+
     @app_commands.command(name="mylist", description="View your To-Do, Solved, or Skipped problem lists")
     @app_commands.describe(status="List to view", page="Page number (default 1)")
     @app_commands.choices(status=[
@@ -2555,13 +2847,12 @@ class ProblemCog(commands.Cog, name="Problems"):
         app_commands.Choice(name="Skipped", value="skipped"),
     ])
     async def slash_mylist(self, interaction: discord.Interaction, status: str = "todo", page: int = 1):
-        page = max(1, page)
-        per_page = 10
-        rows, total = await db.get_problem_marks(str(interaction.user.id), status=status, limit=per_page, offset=(page - 1) * per_page)
-        await interaction.response.send_message(
-            embed=self._build_marks_embed(interaction.user, rows, total, status=status, page=page, per_page=per_page),
-            ephemeral=True,
+        embed, total_pages = await self._fetch_marks_page(interaction.user, status, page)
+        view = (
+            SimplePaginatorView(page, total_pages, lambda p: self._fetch_marks_page(interaction.user, status, p), owner_id=interaction.user.id)
+            if total_pages > 1 else None
         )
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     @commands.command(name="mylist", aliases=["todolist", "marks"])
     async def cmd_mylist(self, ctx, status: str = "todo", page: int = 1):
@@ -2569,13 +2860,15 @@ class ProblemCog(commands.Cog, name="Problems"):
         if status.isdigit():
             page = int(status)
             status = "todo"
-        page = max(1, page)
-        per_page = 10
         try:
-            rows, total = await db.get_problem_marks(str(ctx.author.id), status=status, limit=per_page, offset=(page - 1) * per_page)
+            embed, total_pages = await self._fetch_marks_page(ctx.author, status, page)
         except ValueError as exc:
             return await ctx.send(str(exc))
-        await ctx.send(embed=self._build_marks_embed(ctx.author, rows, total, status=status.lower(), page=page, per_page=per_page))
+        view = (
+            SimplePaginatorView(page, total_pages, lambda p: self._fetch_marks_page(ctx.author, status, p), owner_id=ctx.author.id)
+            if total_pages > 1 else None
+        )
+        await ctx.send(embed=embed, view=view)
 
     def _build_unrated_embed(self, user: discord.User | discord.Member, rows: list[dict], total: int) -> discord.Embed:
         embed = discord.Embed(
@@ -2722,7 +3015,10 @@ class ProblemCog(commands.Cog, name="Problems"):
         )
         if not picked:
             topic_txt = f" in `{topic}`" if topic else ""
-            return await ctx.send(f"No problems found for difficulty D{min_d}-D{max_d}{topic_txt}.")
+            return await ctx.send(
+                f"No problems found for difficulty D{min_d}-D{max_d}{topic_txt}. "
+                "Try widening the range or run `!problems` to browse."
+            )
         await ctx.send(embed=self._build_mock_embed(title, picked, note=note))
 
 
