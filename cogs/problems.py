@@ -1,6 +1,7 @@
 import asyncio
 import difflib
 import io
+import json
 import os
 import re
 import tempfile
@@ -23,7 +24,7 @@ from latex_renderer import render_latex_to_bytesio
 from utils import (
     problem_embed, human_duration, is_correct_problem_answer,
     parse_mcq_answers, resolve_local_image, extract_numeric_value,
-    parse_sources_input, format_sources,
+    parse_sources_input, format_sources, sanitize_image_ref,
 )
 
 # ── Topic Mappings and Aliases ───────────────────────────────────────────────
@@ -960,47 +961,261 @@ class AddMCQModal(discord.ui.Modal, title="Add MCQ Problem"):
             await interaction.followup.send(f"Error: {e}", ephemeral=True)
 
 
-class QuickAddModal(discord.ui.Modal, title="Quick Add Problem"):
-    problem_data = discord.ui.TextInput(
-        label="Statement | Answer | Difficulty(1-10) | Topic",
-        style=discord.TextStyle.paragraph,
-        placeholder="Statement | 4 | 5 | m",
-        required=True,
+async def _resolve_daily_targets(guild: discord.Guild | None) -> tuple[discord.Role, discord.TextChannel]:
+    """Resolve @daily role, #daily channel, and verify send permissions."""
+    if not guild:
+        raise ValueError("Daily curation must be run inside a server.")
+    daily_role = await _resolve_role(guild, DAILY_ROLE_ID, ("daily", "daily problem", "daily problems", "daily ping"))
+    if not daily_role:
+        raise ValueError(
+            "Daily curation failed: could not find the `@daily` role. "
+            "Create a role named `daily` or set `DAILY_ROLE_ID` in `.env`."
+        )
+    daily_ch = await _resolve_channel(
+        guild, DAILY_CHANNEL_ID, ("daily", "daily problem", "daily problems", "daily challenge", "potd")
+    )
+    if not daily_ch:
+        raise ValueError(
+            "Daily curation failed: could not find a `#daily` channel. "
+            "Create a text channel named `daily` or set `DAILY_CHANNEL_ID` in `.env`."
+        )
+    perm_err = _check_channel_send_perms(daily_ch, guild, need_embed=True, need_files=True, ping_role=daily_role)
+    if perm_err:
+        raise ValueError(perm_err)
+    return daily_role, daily_ch
+
+
+async def _post_daily_announcement(
+    daily_ch: discord.TextChannel,
+    daily_role: discord.Role,
+    problem: dict,
+    day_num: int,
+    actor: discord.abc.User,
+) -> None:
+    """Post the curated daily problem announcement, ping @daily, render the problem, and start a discussion thread."""
+    pid = problem["id"]
+    log_event("CURATE", f"Daily #{day_num} -> NEW Problem #{pid} by {actor} in #{daily_ch.name}")
+    header_msg = f"{daily_role.mention} **Daily Problem #{day_num}** — Problem #{pid}"
+    mentions = discord.AllowedMentions(roles=[daily_role], users=False, everyone=False)
+    header_sent = await daily_ch.send(header_msg, allowed_mentions=mentions)
+    await send_problem_presentation(daily_ch, problem)
+    if hasattr(header_sent, "create_thread"):
+        try:
+            await header_sent.create_thread(name=f"Daily Problem #{day_num} Discussion", auto_archive_duration=1440)
+        except Exception:
+            pass
+
+
+class DailySourceModal(discord.ui.Modal, title="Daily Problem Source(s) (Optional)"):
+    source = discord.ui.TextInput(
+        label="Source(s) (separate multiple with ;)",
+        style=discord.TextStyle.short,
+        placeholder="Irodov; Krotov or Irodov | 1.19; Krotov | 2.4 (blank = Original)",
+        required=False,
+    )
+    source_problem = discord.ui.TextInput(
+        label="Source Problem Number(s) (Optional)",
+        style=discord.TextStyle.short,
+        placeholder="e.g. 1.19; 2.4 (matches order above)",
+        required=False,
     )
 
+    def __init__(self, setup_view: "DailyProblemSetupView"):
+        super().__init__()
+        self.setup_view = setup_view
+
     async def on_submit(self, interaction: discord.Interaction):
-        parts = [p.strip() for p in self.problem_data.value.rsplit("|", 3)]
-        if len(parts) < 4:
-            return await interaction.response.send_message("Invalid format. Expected: Statement | Answer | Difficulty | Topic", ephemeral=True)
-        stmt, ans, diff_str, topic = parts[0], parts[1], parts[2], parts[3]
-        if not stmt or not ans:
-            return await interaction.response.send_message("Statement and Answer cannot be empty.", ephemeral=True)
-        diff_clean = diff_str.lstrip("dD")
-        if not diff_clean.isdigit() or not (1 <= int(diff_clean) <= 10):
-            return await interaction.response.send_message("Difficulty must be between D1 and D10 (1 to 10).", ephemeral=True)
-        diff = int(diff_clean)
-        sub = resolve_topic(topic)
-        if not sub:
-            return await interaction.response.send_message(f"Unknown topic `{topic}`.\n{valid_topics_help_text()}", ephemeral=True)
-        await interaction.response.defer(ephemeral=True)
-        try:
-            pend_id, ver_ch, _sent = await _submit_problem_for_verification(
-                interaction,
-                statement=stmt,
-                subject=sub,
-                difficulty=diff,
-                problem_type="subjective",
-                final_answer=ans,
-                official_solution="",
-                hints=[],
-            )
-            ch_txt = ver_ch.mention if ver_ch else "the verifiers channel"
-            await interaction.followup.send(
-                f"Submission **#{pend_id}** sent to {ch_txt} for verification.",
+        parsed_sources = parse_sources_input(self.source.value, self.source_problem.value)
+        self.setup_view.sources = parsed_sources
+        self.setup_view.source, self.setup_view.source_problem = parsed_sources[0]
+        await self.setup_view.refresh_message(interaction)
+
+
+class DailyProblemSetupView(discord.ui.View):
+    """In-chat step after submitting /daily_problem_curate modal to pick Topic, Difficulty (D1-D10), and optional Source(s)."""
+
+    def __init__(
+        self,
+        curator_id: int,
+        statement: str,
+        final_answer: str,
+        official_solution: str,
+        hints: list[str],
+        preview_day: int,
+    ):
+        super().__init__(timeout=300)
+        self.curator_id = curator_id
+        self.statement = statement
+        self.final_answer = final_answer
+        self.official_solution = official_solution
+        self.hints = hints
+        self.preview_day = preview_day
+        self.topic: str | None = None
+        self.difficulty: int | None = None
+        self.sources: list[tuple[str, str | None]] = [("Original", None)]
+        self.source: str = "Original"
+        self.source_problem: str | None = None
+
+    def build_embed(self) -> discord.Embed:
+        topic_str = CANONICAL_TOPIC_NAMES.get(self.topic, "Not selected") if self.topic else "Not selected"
+        diff_str = f"D{self.difficulty}" if self.difficulty is not None else "Not selected"
+        src_str = format_sources(self.sources)[:1000]
+        src_lbl = "Sources" if len(self.sources) > 1 else "Source"
+        ans_str = self.final_answer if self.final_answer else "None (Proof / Derivation)"
+
+        embed = discord.Embed(
+            title=f"Finalize Daily Problem (Next: Day #{self.preview_day})",
+            description=(
+                "Select Topic and Difficulty (D1-D10) below, then click **Publish Daily Problem**.\n"
+                "The day number is assigned automatically as previous day + 1."
+            ),
+            color=discord.Color.gold(),
+        )
+        embed.add_field(name="Topic", value=topic_str, inline=True)
+        embed.add_field(name="Difficulty", value=diff_str, inline=True)
+        embed.add_field(name=src_lbl, value=src_str, inline=True)
+        embed.add_field(name="Final Answer", value=ans_str[:120], inline=True)
+        embed.add_field(name="Hints", value=f"{len(self.hints)} provided", inline=True)
+        return embed
+
+    async def refresh_message(self, interaction: discord.Interaction):
+        await interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+    @discord.ui.select(
+        placeholder="Select Topic",
+        min_values=1,
+        max_values=1,
+        options=[
+            discord.SelectOption(label=CANONICAL_TOPIC_NAMES[k], value=k)
+            for k in CANONICAL_TOPICS
+        ],
+        row=0,
+    )
+    async def select_topic(self, interaction: discord.Interaction, select: discord.ui.Select):
+        if interaction.user.id != self.curator_id:
+            return await interaction.response.send_message("Only the curator who opened this form can configure it.", ephemeral=True)
+        self.topic = select.values[0]
+        await self.refresh_message(interaction)
+
+    @discord.ui.select(
+        placeholder="Select Difficulty (D1-D10)",
+        min_values=1,
+        max_values=1,
+        options=[
+            discord.SelectOption(label=f"D{i} (Difficulty {i})", value=str(i))
+            for i in range(1, 11)
+        ],
+        row=1,
+    )
+    async def select_difficulty(self, interaction: discord.Interaction, select: discord.ui.Select):
+        if interaction.user.id != self.curator_id:
+            return await interaction.response.send_message("Only the curator who opened this form can configure it.", ephemeral=True)
+        self.difficulty = int(select.values[0])
+        await self.refresh_message(interaction)
+
+    @discord.ui.button(label="Publish Daily Problem", style=discord.ButtonStyle.success, row=2)
+    async def publish_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.curator_id:
+            return await interaction.response.send_message("Only the curator who opened this form can publish it.", ephemeral=True)
+        if not self.topic or self.difficulty is None:
+            return await interaction.response.send_message(
+                "Please select both a Topic and a Difficulty (D1-D10) before publishing.",
                 ephemeral=True,
             )
-        except Exception as e:
-            await interaction.followup.send(f"Error: {e}", ephemeral=True)
+        try:
+            daily_role, daily_ch = await _resolve_daily_targets(interaction.guild)
+        except ValueError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+
+        await interaction.response.defer(ephemeral=True)
+        try:
+            pid, day_num = await db.publish_new_daily_problem(
+                statement=self.statement,
+                subject=self.topic,
+                difficulty=self.difficulty,
+                problem_type="subjective",
+                final_answer=self.final_answer,
+                official_solution=self.official_solution,
+                created_by=str(interaction.user.id),
+                hints=self.hints,
+                source=self.source,
+                source_problem=self.source_problem,
+                sources=self.sources,
+            )
+            problem = await db.get_problem(pid)
+            await _post_daily_announcement(daily_ch, daily_role, problem, day_num, interaction.user)
+            self.stop()
+            await interaction.edit_original_response(
+                content=(
+                    f"Published new **Problem #{pid}** as **Daily Problem #{day_num}** "
+                    f"(`{CANONICAL_TOPIC_NAMES[self.topic]}`, `D{self.difficulty}`) "
+                    f"and pinged {daily_role.mention} in {daily_ch.mention}."
+                ),
+                embed=None,
+                view=None,
+            )
+        except Exception as exc:
+            await interaction.followup.send(f"Error publishing daily problem: {exc}", ephemeral=True)
+
+    @discord.ui.button(label="Set Source (Optional)", style=discord.ButtonStyle.secondary, row=2)
+    async def source_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.curator_id:
+            return await interaction.response.send_message("Only the curator who opened this form can configure it.", ephemeral=True)
+        await interaction.response.send_modal(DailySourceModal(self))
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.danger, row=2)
+    async def cancel_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.curator_id:
+            return await interaction.response.send_message("Only the curator who opened this form can cancel it.", ephemeral=True)
+        self.stop()
+        await interaction.response.edit_message(content="Daily problem curation cancelled.", embed=None, view=None)
+
+
+class DailyProblemModal(discord.ui.Modal, title="Curate New Daily Problem"):
+    statement = discord.ui.TextInput(
+        label="Problem Statement",
+        style=discord.TextStyle.paragraph,
+        placeholder="Enter the full problem statement...",
+        required=True,
+    )
+    answer = discord.ui.TextInput(
+        label="Final Answer (Optional for proof problems)",
+        style=discord.TextStyle.short,
+        placeholder="e.g. 5 m, or leave blank for proof problems",
+        required=False,
+    )
+    solution = discord.ui.TextInput(
+        label="Official Solution",
+        style=discord.TextStyle.paragraph,
+        placeholder="Provide the complete derivation or solution...",
+        required=True,
+    )
+    hints = discord.ui.TextInput(
+        label="Hints (Optional, separated by |)",
+        style=discord.TextStyle.paragraph,
+        placeholder="Hint 1 | Hint 2 | Hint 3",
+        required=False,
+    )
+
+    def __init__(self, preview_day: int):
+        super().__init__()
+        self.preview_day = preview_day
+
+    async def on_submit(self, interaction: discord.Interaction):
+        hints_list = [h.strip() for h in self.hints.value.split("|") if h.strip()][:3]
+        setup_view = DailyProblemSetupView(
+            curator_id=interaction.user.id,
+            statement=self.statement.value.strip(),
+            final_answer=self.answer.value.strip(),
+            official_solution=self.solution.value.strip(),
+            hints=hints_list,
+            preview_day=self.preview_day,
+        )
+        await interaction.response.send_message(
+            embed=setup_view.build_embed(),
+            view=setup_view,
+            ephemeral=True,
+        )
 
 
 class SelfCheckView(discord.ui.View):
@@ -2355,15 +2570,119 @@ class ProblemCog(commands.Cog, name="Problems"):
             ephemeral=False,
         )
 
-    @app_commands.command(name="daily_problem_curate", description="Curate a daily problem (Problem Curator only)")
-    @app_commands.describe(problem_id="Existing problem ID", day_number="Day ID (e.g. 104)", file="JSON file upload (optional)")
-    async def daily_problem_curate(self, interaction: discord.Interaction, problem_id: int = None, day_number: int = None, file: discord.Attachment = None):
+    @app_commands.command(name="daily_problem_curate", description="Create and publish a brand-new daily problem (auto day = prev + 1)")
+    @app_commands.describe(file="Optional single-problem .json file (leave blank to open the /addproblem-style form)")
+    async def daily_problem_curate(self, interaction: discord.Interaction, file: discord.Attachment = None):
         if not self._is_curator(interaction.user):
             return await interaction.response.send_message("This command requires the Problem Curator role.", ephemeral=True)
-        if day_number is not None and day_number < 1:
-            return await interaction.response.send_message("Day number must be a positive integer.", ephemeral=True)
-        seq_id = day_number if day_number is not None else datetime.now(timezone.utc).timetuple().tm_yday
-        await self._handle_curate(interaction, "daily", problem_id, seq_id, file)
+
+        # Preflight target check before opening modal or importing JSON
+        try:
+            daily_role, daily_ch = await _resolve_daily_targets(interaction.guild)
+        except ValueError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+
+        if file is None:
+            preview_day = await db.get_next_curated_day("daily")
+            return await interaction.response.send_modal(DailyProblemModal(preview_day=preview_day))
+
+        if not file.filename.lower().endswith(".json"):
+            return await interaction.response.send_message("Uploaded file must be a `.json` file.", ephemeral=True)
+        if file.size and file.size > 5 * 1024 * 1024:
+            return await interaction.response.send_message("JSON file exceeds the 5 MB limit.", ephemeral=True)
+
+        await interaction.response.defer(ephemeral=True)
+        try:
+            raw_bytes = await file.read()
+            payload = json.loads(raw_bytes.decode("utf-8"))
+        except Exception as exc:
+            return await interaction.followup.send(f"Failed to parse JSON file: {exc}", ephemeral=True)
+
+        if isinstance(payload, list):
+            if len(payload) != 1:
+                return await interaction.followup.send(
+                    "Daily curation JSON must contain exactly **one** new problem object (use `/import_bulk` for multiple problems).",
+                    ephemeral=True,
+                )
+            item = payload[0]
+        else:
+            item = payload
+
+        if not isinstance(item, dict):
+            return await interaction.followup.send("Daily curation JSON must be a problem object.", ephemeral=True)
+
+        if item.get("id") is not None:
+            return await interaction.followup.send(
+                "Pre-existing problem IDs are not allowed in `/daily_problem_curate`. Remove the `id` field and submit a brand-new problem.",
+                ephemeral=True,
+            )
+
+        statement = str(item.get("statement") or item.get("latex_text") or "").strip()
+        if not statement:
+            return await interaction.followup.send("JSON is missing required field `statement`.", ephemeral=True)
+
+        topic_raw = str(item.get("subject") or item.get("topic") or "").strip()
+        topic = resolve_topic(topic_raw)
+        if not topic:
+            return await interaction.followup.send(f"Invalid or missing topic `{topic_raw}`.\n{valid_topics_help_text()}", ephemeral=True)
+
+        diff_raw = str(item.get("difficulty", "")).strip().lstrip("dD")
+        if not diff_raw.isdigit() or not (1 <= int(diff_raw) <= 10):
+            return await interaction.followup.send("JSON `difficulty` must be an integer between 1 and 10 (D1-D10).", ephemeral=True)
+        difficulty = int(diff_raw)
+
+        problem_type = str(item.get("problem_type") or "subjective").strip().lower()
+        if problem_type not in ("subjective", "mcq", "numerical"):
+            return await interaction.followup.send("JSON `problem_type` must be `subjective`, `mcq`, or `numerical`.", ephemeral=True)
+
+        final_answer = str(item.get("final_answer") or item.get("answer_latex") or "").strip()
+        official_solution = str(item.get("official_solution") or "").strip()
+
+        raw_opts = item.get("options")
+        options_list: list[str] | None = None
+        if isinstance(raw_opts, dict) and raw_opts:
+            options_list = [str(raw_opts.get(k, "")).strip() for k in ("A", "B", "C", "D")]
+        elif isinstance(raw_opts, list) and raw_opts:
+            options_list = [str(v.get("text") if isinstance(v, dict) else v).strip() for v in raw_opts]
+
+        hints_raw = item.get("hints") or []
+        hints_list = [str(h.get("text") if isinstance(h, dict) else h).strip() for h in hints_raw if h][:3]
+
+        sources_field = item.get("sources") if isinstance(item.get("sources"), list) else None
+        source_field = item.get("source")
+        source_prob_field = item.get("source_problem")
+
+        try:
+            pid, day_num = await db.publish_new_daily_problem(
+                statement=statement,
+                subject=topic,
+                difficulty=difficulty,
+                problem_type=problem_type,
+                final_answer=final_answer,
+                official_solution=official_solution,
+                created_by=str(interaction.user.id),
+                options=options_list,
+                correct_option=item.get("correct_option"),
+                numeric_answer=item.get("numeric_answer"),
+                numeric_tolerance=item.get("numeric_tolerance"),
+                numeric_unit=item.get("numeric_unit"),
+                hints=hints_list,
+                optical_image_enabled=bool(item.get("optical_image_enabled", False)),
+                image_url=sanitize_image_ref(item.get("image_url")),
+                solution_image_url=sanitize_image_ref(item.get("solution_image_url")),
+                source=source_field,
+                source_problem=source_prob_field,
+                sources=sources_field,
+            )
+            problem = await db.get_problem(pid)
+            await _post_daily_announcement(daily_ch, daily_role, problem, day_num, interaction.user)
+            await interaction.followup.send(
+                f"Published new **Problem #{pid}** from `{file.filename}` as **Daily Problem #{day_num}** "
+                f"(`{CANONICAL_TOPIC_NAMES[topic]}`, `D{difficulty}`) and pinged {daily_role.mention} in {daily_ch.mention}.",
+                ephemeral=True,
+            )
+        except Exception as exc:
+            await interaction.followup.send(f"Daily curation failed: {exc}", ephemeral=True)
 
     @app_commands.command(name="weekly_problem_curate", description="Curate a weekly problem (Sundays only, Problem Curator only)")
     @app_commands.describe(problem_id="Existing problem ID", week_number="Week ID", file="JSON file upload (optional)")
@@ -2392,12 +2711,16 @@ class ProblemCog(commands.Cog, name="Problems"):
 
     @commands.command(name="daily", aliases=["potd"])
     async def cmd_daily(self, ctx, day_id: int = None):
-        """Access a daily curated problem. Usage: !daily [day_id]"""
+        """Access the latest or a specific daily curated problem. Usage: !daily [day_id]"""
         if day_id is None:
-            day_id = datetime.now(timezone.utc).timetuple().tm_yday
-        problem = await db.get_curated_problem("daily", day_id)
-        if not problem:
-            return await ctx.send(f"No daily problem found for Day #{day_id}.")
+            problem = await db.get_latest_curated_problem("daily")
+            if not problem:
+                return await ctx.send("No daily problem has been curated yet.")
+            day_id = problem["day_id"]
+        else:
+            problem = await db.get_curated_problem("daily", day_id)
+            if not problem:
+                return await ctx.send(f"No daily problem found for Day #{day_id}.")
         await ctx.send(f"**Daily Problem #{day_id}**")
         await send_problem_presentation(ctx, problem)
 
@@ -2423,14 +2746,18 @@ class ProblemCog(commands.Cog, name="Problems"):
         await ctx.send(f"**Monthly Problem #{month_id}**")
         await send_problem_presentation(ctx, problem)
 
-    @app_commands.command(name="daily", description="Access a daily curated problem")
-    @app_commands.describe(day_id="Day number (e.g. 104)")
+    @app_commands.command(name="daily", description="Access the latest or a specific daily curated problem")
+    @app_commands.describe(day_id="Optional Day number (leave blank for latest)")
     async def slash_daily(self, interaction: discord.Interaction, day_id: int = None):
         if day_id is None:
-            day_id = datetime.now(timezone.utc).timetuple().tm_yday
-        problem = await db.get_curated_problem("daily", day_id)
-        if not problem:
-            return await interaction.response.send_message(f"No daily problem found for Day #{day_id}.", ephemeral=True)
+            problem = await db.get_latest_curated_problem("daily")
+            if not problem:
+                return await interaction.response.send_message("No daily problem has been curated yet.", ephemeral=True)
+            day_id = problem["day_id"]
+        else:
+            problem = await db.get_curated_problem("daily", day_id)
+            if not problem:
+                return await interaction.response.send_message(f"No daily problem found for Day #{day_id}.", ephemeral=True)
         await interaction.response.defer()
         await interaction.followup.send(f"**Daily Problem #{day_id}**")
         await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)

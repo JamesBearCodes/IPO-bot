@@ -64,7 +64,7 @@
 4. INSTALL & RUN LOCALLY
 -----------------------------------------------------------
     pip install -r requirements.txt
-    python -m py_compile bot.py config.py database.py utils.py latex_renderer.py cogs\problems.py cogs\duel.py cogs\admin.py cogs\profile.py
+    python -m py_compile bot.py bot_logger.py config.py database.py utils.py latex_renderer.py cogs\problems.py cogs\duel.py cogs\admin.py cogs\profile.py
     python bot.py
 
   Storage is 100% local (no cloud APIs or external storage):
@@ -118,7 +118,7 @@
 
   Verifiers / Curators / Admins (see /adminhelp):
     !verify <sub_id>, !unverify <sub_id> <reason>, !unverified [page]
-    /daily_problem_curate, /weekly_problem_curate, /monthly_problem_curate
+    /daily_problem_curate [file], /weekly_problem_curate, /monthly_problem_curate
     /reports, /resolvereport, /tickets, /resolveticket, /deleteproblem
     /addsource, /deletesource, /sources
     /import_bulk, /export_problems, /vacuum, /db_backup_status, /season_reset

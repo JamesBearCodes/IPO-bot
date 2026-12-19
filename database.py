@@ -2705,6 +2705,126 @@ async def get_problem_rating_stats(problem_id: int) -> dict:
     return {"rating_count": count, "median_rating": med, "average_rating": med}
 
 
+async def get_next_curated_day(curate_type: str = "daily") -> int:
+    """Return the next auto-incremented sequence number (previous max + 1) for a curated series."""
+    if curate_type not in ('daily', 'weekly', 'monthly'):
+        raise ValueError("Invalid curate type")
+    async with _lock:
+        async with _connect() as db:
+            row = await (await db.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) FROM curated_problems WHERE curate_type = ?",
+                (curate_type,),
+            )).fetchone()
+            return int(row[0] if row and row[0] is not None else 0) + 1
+
+
+async def get_latest_curated_problem(curate_type: str = "daily") -> dict | None:
+    """Return the most recent curated problem (highest sequence_id) for the given series."""
+    if curate_type not in ('daily', 'weekly', 'monthly'):
+        raise ValueError("Invalid curate type")
+    async with _lock:
+        async with _connect() as db:
+            db.row_factory = aiosqlite.Row
+            row = await (await db.execute(
+                """SELECT p.*, c.curate_type, c.sequence_id as day_id, c.curated_by
+                   FROM curated_problems c
+                   JOIN problems p ON p.id = c.problem_id
+                   WHERE c.curate_type = ?
+                   ORDER BY c.sequence_id DESC
+                   LIMIT 1""",
+                (curate_type,),
+            )).fetchone()
+            if not row:
+                return None
+            result = dict(row)
+            await _attach_sources_conn(db, [result])
+            return result
+
+
+async def publish_new_daily_problem(
+    *,
+    statement: str,
+    subject: str,
+    difficulty: int,
+    problem_type: str,
+    final_answer: str,
+    official_solution: str,
+    created_by: str,
+    options: list[str] | None = None,
+    correct_option: str | None = None,
+    numeric_answer: float | None = None,
+    numeric_tolerance: float | None = None,
+    numeric_unit: str | None = None,
+    hints: list[str] | None = None,
+    optical_image_enabled: bool = False,
+    image_url: str | None = None,
+    solution_image_url: str | None = None,
+    source: str | None = None,
+    source_problem: str | None = None,
+    sources: list[Any] | None = None,
+) -> tuple[int, int]:
+    """
+    Atomically create a brand-new problem (rejecting duplicate statements/sources)
+    and register it as the next daily problem (previous day + 1).
+    Returns (problem_id, day_number).
+    """
+    clean_stmt = (statement or "").strip()
+    if not clean_stmt:
+        raise ValueError("Problem statement cannot be empty.")
+
+    async with _lock:
+        async with _connect() as con:
+            if not clean_stmt.startswith("[Image-based problem"):
+                dup = await (await con.execute(
+                    "SELECT id FROM problems WHERE LOWER(TRIM(latex_text)) = LOWER(TRIM(?)) LIMIT 1",
+                    (clean_stmt,),
+                )).fetchone()
+                if dup:
+                    raise ValueError(
+                        f"This problem already exists in the database as Problem #{dup[0]}. "
+                        "Daily curation only accepts brand-new problems."
+                    )
+
+            pid = await _insert_problem_conn(
+                con,
+                statement=clean_stmt,
+                subject=subject,
+                difficulty=difficulty,
+                problem_type=problem_type,
+                final_answer=final_answer,
+                official_solution=official_solution,
+                created_by=created_by,
+                options=options,
+                correct_option=correct_option,
+                numeric_answer=numeric_answer,
+                numeric_tolerance=numeric_tolerance,
+                numeric_unit=numeric_unit,
+                hints=hints,
+                optical_image_enabled=optical_image_enabled,
+                image_url=image_url,
+                solution_image_url=solution_image_url,
+                source=source,
+                source_problem=source_problem,
+                sources=sources,
+                problem_id=None,
+            )
+
+            seq_row = await (await con.execute(
+                "SELECT COALESCE(MAX(sequence_id), 0) FROM curated_problems WHERE curate_type = 'daily'"
+            )).fetchone()
+            next_day = int(seq_row[0] if seq_row and seq_row[0] is not None else 0) + 1
+
+            await con.execute(
+                "INSERT INTO curated_problems (problem_id, curate_type, sequence_id, curated_by) "
+                "VALUES (?, 'daily', ?, ?)",
+                (pid, next_day, str(created_by)),
+            )
+            await con.commit()
+
+    await sync_problems_to_files()
+    return pid, next_day
+
+
 async def curate_problem(problem_id: int, curate_type: str, sequence_id: int, curated_by: str) -> int:
     """Curate a problem for daily, weekly, or monthly schedule."""
     if curate_type not in ('daily', 'weekly', 'monthly'):

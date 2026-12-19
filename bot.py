@@ -227,7 +227,7 @@ COMMAND_HELP: dict[str, dict] = {
     },
     "problem": {
         "usage": "`!problem <id>` or `/problem <id>`",
-        "desc": "Open a specific problem by its exact numeric ID (1..N).",
+        "desc": "Open a specific problem by its exact numeric ID.",
         "examples": "`!problem 1`\n`!problem 12`",
     },
     "search": {
@@ -274,8 +274,8 @@ COMMAND_HELP: dict[str, dict] = {
     },
     "daily": {
         "usage": "`!daily [day_id]` (alias: `!potd`) or `/daily`",
-        "desc": "Open today's curated daily problem (or a specific UTC day number).",
-        "examples": "`!daily`\n`!potd`\n`!daily 104`",
+        "desc": "Open the latest curated daily problem (or a specific Day number).",
+        "examples": "`!daily`\n`!potd`\n`!daily 1`",
         "aliases": "potd",
     },
     "weekly": {

@@ -376,7 +376,7 @@ class AdminCog(commands.Cog, name="Admin"):
                 "`/verify <id>` `!verify <id>` — Approve pending problem submission\n"
                 "`/unverify <id> <reason>` `!unverify <id> <reason>` — Decline pending submission\n"
                 "`/unverified [page]` `!unverified [page]` (`!pending`) — List 10 oldest unverified problems\n"
-                "`/daily_problem_curate <id>` — Set Today's Problem (pings @daily)\n"
+                "`/daily_problem_curate [file]` — Create & publish a NEW daily problem (auto day = prev + 1; form or single-problem JSON, pings @daily)\n"
                 "`/weekly_problem_curate <id>` — Set This Week's Problem\n"
                 "`/monthly_problem_curate <id>` — Set This Month's Problem\n"
                 "`/addsource <name>` `/deletesource <name>` `/sources` (`!sources`)"
