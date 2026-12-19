@@ -1,0 +1,550 @@
+import re
+from pathlib import Path
+from typing import Dict, Any, List, Tuple
+import discord
+
+from config import K_FACTOR_LOW, K_FACTOR_HIGH, ELO_MATCH_THRESHOLD, BASE_DIR, DIAGRAMS_DIR
+
+try:
+    from pint import UnitRegistry
+    ureg = UnitRegistry()
+except ImportError:
+    ureg = None
+
+# ── Precompiled Regex Patterns for High Performance ───────────────────────────
+RE_WHITESPACE = re.compile(r'\s+')
+RE_NORM_COMMANDS = re.compile(r'\\(?:left|right|big|Big|bigg|Bigg|displaystyle|cdot|times|text|mathrm)')
+RE_NORM_BRACKETS = re.compile(r'[{}(),\[\]|]')
+
+RE_SCI_NOTATION = re.compile(
+    r'(-?\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|\*|x)\s*10\^\{?\s*([+-]?\d+)\s*\}?',
+    re.IGNORECASE
+)
+RE_FRAC_LATEX = re.compile(r'(-?)\s*\\(?:d|t|c)?frac\{(-?\d*\.?\d+)\}\{(-?\d*\.?\d+)\}')
+RE_FRAC_SLASH = re.compile(r'^(-?\d*\.?\d+)\s*/\s*(-?\d*\.?\d+)(?:\s|$)')
+RE_SI_CALL_FULL = re.compile(r'\\SI(?:\[[^\]]*\])?\{([^}]*)\}\{([^}]*)\}')
+RE_SI_VAL = re.compile(r'\\SI(?:\[[^\]]*\])?\{([^}]*)\}')
+RE_NUM_VAL = re.compile(r'\\num\{([^}]*)\}')
+RE_FLOAT_VAL = re.compile(r'-?\d*\.?\d+(?:[eE][-+]?\d+)?')
+
+RE_DURATION = re.compile(r"(\d+)\s*([hms])")
+RE_PART_LABEL = re.compile(r'(?:^|\s)(?:\(([a-zA-Z0-9]+)\)|([a-zA-Z0-9]+)\))\s*')
+RE_THOUSANDS_COMMA = re.compile(r'(?<=\d),(?=\d{3}(?:\D|$))')
+
+RE_MCQ_TOKEN = re.compile(r'(?:(?<=[(\[\s,;&+])|^|\b)([A-Da-d])(?=[)\]\s,;&+.]|$|\b)')
+RE_MCQ_RUN = re.compile(r'^[A-Da-d]{1,4}$')
+RE_MCQ_NOISE = re.compile(r'\b(?:options?|and|or)\b', re.IGNORECASE)
+
+RE_LATEX_TEXT_WRAP = re.compile(r'\\(?:text|mathrm|textrm)\{([^}]*)\}')
+RE_LATEX_EXP_BRACES = re.compile(r'\^\{([^{}]+)\}')
+RE_DANGEROUS_POW = re.compile(r'\*\*|\^\s*\(?\s*-?\d{4,}')
+
+ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+
+def k_factor(matches: int) -> int:
+    return K_FACTOR_LOW if matches < ELO_MATCH_THRESHOLD else K_FACTOR_HIGH
+
+
+def compute_elo(winner_old: int, loser_old: int, k_w: int, k_l: int) -> Tuple[int, int]:
+    e_w = 1.0 / (1.0 + 10 ** ((loser_old - winner_old) / 400.0))
+    e_l = 1.0 - e_w
+    new_w = round(winner_old + k_w * (1.0 - e_w))
+    new_l = round(loser_old + k_l * (0.0 - e_l))
+    return new_w, new_l
+
+
+def compute_draw_elo(r_a: int, r_b: int, k_a: int, k_b: int) -> Tuple[int, int]:
+    e_a = 1.0 / (1.0 + 10 ** ((r_b - r_a) / 400.0))
+    e_b = 1.0 - e_a
+    return round(r_a + k_a * (0.5 - e_a)), round(r_b + k_b * (0.5 - e_b))
+
+
+def normalize_answer(raw: str) -> str:
+    s = RE_WHITESPACE.sub('', raw)
+    s = RE_NORM_COMMANDS.sub('', s)
+    s = RE_NORM_BRACKETS.sub('', s)
+    return s.lower().strip()
+
+
+def parse_duration(raw: str) -> int:
+    value = raw.strip().lower()
+    if value.isdigit():
+        return int(value)
+    matches = RE_DURATION.findall(value)
+    if not matches or "".join(f"{n}{u}" for n, u in matches).replace(" ", "") != RE_WHITESPACE.sub("", value):
+        raise ValueError("Use seconds, or formats such as 8m 31s / 1h 12m")
+    units = {"h": 3600, "m": 60, "s": 1}
+    return sum(int(number) * units[unit] for number, unit in matches)
+
+
+def human_duration(seconds: int | float) -> str:
+    seconds = max(0, round(seconds))
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    pieces = (
+        ([f"{hours}h"] if hours else []) +
+        ([f"{minutes}m"] if minutes else []) +
+        ([f"{seconds:02d}s" if hours else f"{seconds}s"] if seconds or not (hours or minutes) else [])
+    )
+    return " ".join(pieces)
+
+
+def _is_safe_for_pint(expr: str) -> bool:
+    """Reject overly long strings or huge exponent expressions that can DoS Pint's parser."""
+    if not expr or len(expr) > 150:
+        return False
+    if RE_DANGEROUS_POW.search(expr):
+        return False
+    # Reject chained carets/exponents like 9^9^9
+    if expr.count('^') > 4:
+        return False
+    return True
+
+
+def _clean_for_pint(text: str) -> str:
+    """Convert common LaTeX numeric/unit notation into a Pint-friendly string."""
+    if not text:
+        return ""
+    s = text.replace('$', '').replace(r'\%', '%').strip()
+    s = RE_THOUSANDS_COMMA.sub('', s)
+    s = RE_SI_CALL_FULL.sub(lambda m: f"{m.group(1).strip()} {m.group(2).strip()}", s)
+    s = RE_NUM_VAL.sub(r'\1', s)
+    s = RE_LATEX_TEXT_WRAP.sub(r' \1 ', s)
+    s = RE_SCI_NOTATION.sub(lambda m: f"{m.group(1)}e{m.group(2)}", s)
+    s = RE_LATEX_EXP_BRACES.sub(r'^\1', s)
+    s = s.replace('\\meter', 'meter').replace('\\metre', 'meter')
+    s = s.replace('\\kilogram', 'kilogram').replace('\\second', 'second')
+    s = s.replace('\\joule', 'joule').replace('\\newton', 'newton')
+    s = s.replace('\\volt', 'volt').replace('\\watt', 'watt')
+    s = s.replace('\\pascal', 'pascal').replace('\\hertz', 'hertz')
+    s = s.replace('\\kelvin', 'kelvin').replace('\\ampere', 'ampere')
+    s = s.replace('\\coulomb', 'coulomb').replace('\\tesla', 'tesla')
+    s = s.replace('\\ohm', 'ohm').replace('\\radian', 'radian')
+    s = s.replace('\\per', '/').replace('\\squared', '^2').replace('\\cubed', '^3')
+    s = re.sub(r'\\([a-zA-Z]+)', r'\1', s)
+    return RE_WHITESPACE.sub(' ', s).strip()
+
+
+def _within_tolerance(actual: float, target: float, custom_tol: float | None = None) -> bool:
+    if custom_tol is not None:
+        tol = max(float(custom_tol), 1e-12)
+        return abs(actual - target) <= tol
+    target_abs = abs(target)
+    if target_abs >= 0.05:
+        tol = max(0.02 * target_abs, 0.001)
+    elif target_abs > 0:
+        tol = 0.02 * target_abs
+    else:
+        tol = 0.001
+    return abs(actual - target) <= tol
+
+
+def _is_valid_unit_suffix(remainder: str) -> bool:
+    """Return True only if trailing text after a leading number is a recognized unit (not an algebraic formula)."""
+    rem = remainder.strip()
+    if not rem:
+        return True
+    # Reject algebraic operators/symbols that indicate a formula rather than a standalone unit
+    if any(tok in rem for tok in ('=', '+', '_', '\\frac', '\\sqrt', '\\pi', '\\sin', '\\cos', '\\tan', '\\log', '\\ln')):
+        return False
+    if rem in ('%', r'\%', '°', 'deg', r'^\circ', r'\circ'):
+        return True
+    if ureg is not None:
+        unit_clean = _clean_for_pint(rem)
+        if not unit_clean or not _is_safe_for_pint(unit_clean):
+            return False
+        try:
+            q = ureg(f"1 {unit_clean}")
+            return hasattr(q, "magnitude")
+        except Exception:
+            return False
+    # Fallback when Pint is unavailable: accept only short unit-like suffixes
+    return bool(re.fullmatch(r'(?:\\(?:text|mathrm|textrm)\{[a-zA-Z0-9\s/\^\-\*\.]+\}|[a-zA-Z°%][a-zA-Z0-9\s/\^\-\*\.]*)', rem)) and len(rem) <= 24
+
+
+def extract_numeric_value(text: str) -> float | None:
+    """Extract numeric value from numeric/unit strings (\\SI, \\num, scientific notation, fractions), rejecting symbolic formulas."""
+    if not text:
+        return None
+    cleaned = text.replace('$', '').strip()
+    cleaned = RE_THOUSANDS_COMMA.sub('', cleaned)
+
+    # Full-string \SI{val}{unit}
+    si_full = RE_SI_CALL_FULL.fullmatch(cleaned)
+    if si_full:
+        inner = si_full.group(1).strip()
+        inner_sci = RE_SCI_NOTATION.fullmatch(inner)
+        if inner_sci:
+            try:
+                return float(inner_sci.group(1)) * (10 ** float(inner_sci.group(2)))
+            except (ValueError, OverflowError):
+                return None
+        try:
+            return float(inner)
+        except ValueError:
+            return None
+
+    # Full-string \num{val}
+    num_full = RE_NUM_VAL.fullmatch(cleaned)
+    if num_full:
+        inner = num_full.group(1).strip()
+        inner_sci = RE_SCI_NOTATION.fullmatch(inner)
+        if inner_sci:
+            try:
+                return float(inner_sci.group(1)) * (10 ** float(inner_sci.group(2)))
+            except (ValueError, OverflowError):
+                return None
+        try:
+            return float(inner)
+        except ValueError:
+            return None
+
+    # Anchored scientific notation at start: A \times 10^{B}, A * 10^B, etc.
+    sci_match = RE_SCI_NOTATION.match(cleaned)
+    if sci_match and _is_valid_unit_suffix(cleaned[sci_match.end():]):
+        try:
+            return float(sci_match.group(1)) * (10 ** float(sci_match.group(2)))
+        except (ValueError, OverflowError):
+            pass
+
+    # Anchored LaTeX fraction at start: \frac{a}{b} or -\frac{a}{b}
+    frac_match = RE_FRAC_LATEX.match(cleaned)
+    if frac_match and _is_valid_unit_suffix(cleaned[frac_match.end():]):
+        try:
+            sign = -1.0 if frac_match.group(1) == '-' else 1.0
+            denom = float(frac_match.group(3))
+            if denom != 0:
+                return sign * float(frac_match.group(2)) / denom
+        except (ValueError, ZeroDivisionError):
+            pass
+
+    # Anchored slash fraction at start: a/b (only if remainder is empty or valid unit)
+    slash_match = re.match(r'^(-?\d*\.?\d+)\s*/\s*(-?\d*\.?\d+)', cleaned)
+    if slash_match and _is_valid_unit_suffix(cleaned[slash_match.end():]):
+        try:
+            denom = float(slash_match.group(2))
+            if denom != 0:
+                return float(slash_match.group(1)) / denom
+        except (ValueError, ZeroDivisionError):
+            pass
+
+    # Anchored standard float / scientific: -?1.23e4 or -?123.45 or .5
+    float_match = RE_FLOAT_VAL.match(cleaned)
+    if float_match and _is_valid_unit_suffix(cleaned[float_match.end():]):
+        try:
+            return float(float_match.group(0))
+        except ValueError:
+            pass
+    return None
+
+
+def _check_single_answer(submitted: str, expected: str, custom_tol: float | None = None) -> bool:
+    """Helper to check if a single submitted answer matches the expected answer."""
+    # 1. Exact match (after normalizing whitespace, basic formatting)
+    norm_sub = normalize_answer(submitted)
+    norm_ans = normalize_answer(expected)
+    if norm_sub and norm_sub == norm_ans:
+        return True
+
+    # 2. Try UnitRegistry if available and applicable
+    if ureg is not None:
+        try:
+            sub_clean = _clean_for_pint(submitted)
+            ans_clean = _clean_for_pint(expected)
+            if sub_clean and ans_clean and _is_safe_for_pint(sub_clean) and _is_safe_for_pint(ans_clean):
+                sub_q = ureg(sub_clean)
+                ans_q = ureg(ans_clean)
+                if hasattr(sub_q, "magnitude") and hasattr(ans_q, "magnitude"):
+                    sub_has_units = not sub_q.dimensionless
+                    ans_has_units = not ans_q.dimensionless
+
+                    if sub_has_units and ans_has_units:
+                        try:
+                            sub_converted = sub_q.to(ans_q.units)
+                            return _within_tolerance(float(sub_converted.magnitude), float(ans_q.magnitude), custom_tol)
+                        except Exception:
+                            # Incompatible dimensions (e.g. 5 kg vs 5 m, or 1200 cm vs 1200 m -> False!)
+                            return False
+                    elif sub_has_units and not ans_has_units:
+                        # Expected answer is dimensionless, but user gave physical units
+                        return False
+                    elif not sub_has_units and ans_has_units:
+                        # Pure number without units matches official DB answer with units (CLAUDE.md rule)
+                        return _within_tolerance(float(sub_q.magnitude), float(ans_q.magnitude), custom_tol)
+                    else:
+                        # Both dimensionless
+                        return _within_tolerance(float(sub_q.magnitude), float(ans_q.magnitude), custom_tol)
+        except Exception:
+            pass
+
+    # 3. Extract numeric values with support for \SI, scientific notation, fractions
+    sub_val = extract_numeric_value(submitted)
+    ans_val = extract_numeric_value(expected)
+
+    if sub_val is not None and ans_val is not None:
+        return _within_tolerance(sub_val, ans_val, custom_tol)
+
+    return False
+
+
+def parse_multipart_answers(text: str) -> List[str]:
+    """
+    Parses a multi-part answer string into individual components.
+    Supports nested parentheses in values like '(a) (1/2) m (b) 10 s',
+    as well as 'a) 5, b) 10', '5, 10', '5; 10', '5 | 10'.
+    Guards against splitting numbers with thousands separators like '1,000'.
+    """
+    if not text:
+        return []
+
+    # 1. Check for labeled parts like (a) ... (b) ... or a) ... b) ...
+    label_matches = list(RE_PART_LABEL.finditer(text))
+    if len(label_matches) > 1:
+        parts = []
+        for idx, match in enumerate(label_matches):
+            start = match.end()
+            end = label_matches[idx + 1].start() if idx + 1 < len(label_matches) else len(text)
+            segment = text[start:end].strip().rstrip(',;|').strip()
+            if segment:
+                parts.append(segment)
+        if len(parts) > 1:
+            return parts
+
+    # 2. Protect thousands separators (e.g. 1,000 -> 1000) before delimiter splitting
+    sanitized_text = RE_THOUSANDS_COMMA.sub('', text)
+
+    # 3. Check for delimiter-separated (semicolon, pipe, comma)
+    for delimiter in (';', '|', ','):
+        if delimiter in sanitized_text:
+            parts = [p.strip() for p in sanitized_text.split(delimiter) if p.strip()]
+            if len(parts) > 1:
+                return parts
+
+    return [text.strip()]
+
+
+def parse_mcq_answers(text: str) -> list[str]:
+    """Parse and canonicalize single or multiple MCQ answer choices (A-D)."""
+    if not text:
+        return []
+    s = text.strip()
+    if RE_MCQ_RUN.fullmatch(s):
+        return sorted({ch.upper() for ch in s})
+    cleaned = RE_MCQ_NOISE.sub(' ', s)
+    matches = RE_MCQ_TOKEN.findall(cleaned)
+    return sorted({m.upper() for m in matches})
+
+
+def is_correct_problem_answer(problem: Dict[str, Any], submitted: str) -> bool:
+    if not submitted or not submitted.strip():
+        return False
+    ptype = (problem.get("problem_type") or "").lower()
+
+    if ptype == "mcq" or problem.get("correct_option"):
+        expected_raw = problem.get("correct_option") or problem.get("final_answer") or problem.get("answer_latex") or ""
+        exp_letters = parse_mcq_answers(str(expected_raw))
+        sub_letters = parse_mcq_answers(submitted)
+        if exp_letters and sub_letters:
+            return exp_letters == sub_letters
+        return submitted.strip().upper() == str(expected_raw).strip().upper()
+
+    if ptype == "numerical" and problem.get("numeric_answer") is not None:
+        num_ans = float(problem["numeric_answer"])
+        num_tol = problem.get("numeric_tolerance")
+        custom_tol = float(num_tol) if num_tol is not None else None
+        num_unit = (problem.get("numeric_unit") or "").strip()
+        expected_str = f"{num_ans} {num_unit}".strip()
+        return _check_single_answer(submitted, expected_str, custom_tol=custom_tol)
+
+    expected_raw = problem.get("answer_latex") or problem.get("final_answer") or ""
+
+    # Check if the expected answer is a multi-part answer
+    expected_parts = parse_multipart_answers(expected_raw)
+    submitted_parts = parse_multipart_answers(submitted)
+
+    if len(expected_parts) > 1:
+        if len(submitted_parts) != len(expected_parts):
+            return False
+        for sub_p, exp_p in zip(submitted_parts, expected_parts):
+            if not _check_single_answer(sub_p, exp_p):
+                return False
+        return True
+
+    return _check_single_answer(submitted, expected_raw)
+
+
+def resolve_local_image(image_ref: str | None) -> Path | None:
+    """Return a Path if image_ref points to an existing image file inside DIAGRAMS_DIR, else None."""
+    if not image_ref:
+        return None
+    s = str(image_ref).strip()
+    if s.startswith(("http://", "https://")):
+        return None
+    p = Path(s)
+    if not p.is_absolute():
+        p = BASE_DIR / p
+    try:
+        resolved = p.resolve()
+        diagrams_root = DIAGRAMS_DIR.resolve()
+        if (
+            resolved.is_file()
+            and resolved.suffix.lower() in ALLOWED_IMAGE_EXTENSIONS
+            and diagrams_root in resolved.parents
+        ):
+            return resolved
+    except Exception:
+        pass
+    return None
+
+
+def sanitize_image_ref(image_ref: str | None) -> str | None:
+    """Allow only http(s) URLs or image paths confined inside DIAGRAMS_DIR."""
+    if not image_ref:
+        return None
+    s = str(image_ref).strip()
+    if not s:
+        return None
+    if s.startswith(("http://", "https://")):
+        return s
+    p = Path(s)
+    if not p.is_absolute():
+        p = BASE_DIR / p
+    try:
+        resolved = p.resolve()
+        diagrams_root = DIAGRAMS_DIR.resolve()
+        if diagrams_root in resolved.parents and resolved.suffix.lower() in ALLOWED_IMAGE_EXTENSIONS:
+            return str(resolved.relative_to(BASE_DIR.resolve())).replace("\\", "/")
+    except Exception:
+        pass
+    return None
+
+
+def parse_sources_input(
+    source_raw: str | None,
+    source_problem_raw: str | None = None,
+) -> list[tuple[str, str | None]]:
+    """
+    Parse single or multiple sources from user text.
+    Supports:
+      - 'Irodov' with optional source_problem_raw='1.19'
+      - 'Irodov | 1.19' or 'Irodov #1.19'
+      - Multiple entries separated by ';' or newline (or ',' when no ';'/'\\n'/source_problem_raw)
+      - Parallel lists: source_raw='Irodov; Krotov', source_problem_raw='1.19; 2.4'
+    Deduplicates case-insensitively while preserving order.
+    """
+    raw = (source_raw or "").strip()
+    num_raw = (source_problem_raw or "").strip()
+    if not raw:
+        return [("Original", num_raw or None)]
+
+    if ";" in raw or "\n" in raw:
+        chunks = [c.strip() for c in re.split(r"[;\n]+", raw) if c.strip()]
+    elif "," in raw and not num_raw:
+        chunks = [c.strip() for c in raw.split(",") if c.strip()]
+    else:
+        chunks = [raw]
+
+    if num_raw and (";" in num_raw or "\n" in num_raw or ("," in num_raw and len(chunks) > 1)):
+        num_chunks: list[str | None] = [n.strip() or None for n in re.split(r"[;\n,]+", num_raw)]
+    else:
+        num_chunks = [num_raw] if num_raw else []
+
+    pairs: list[tuple[str, str | None]] = []
+    seen: set[tuple[str, str]] = set()
+    for idx, chunk in enumerate(chunks):
+        name, num = chunk, None
+        if "|" in chunk:
+            parts = [p.strip() for p in chunk.split("|", 1)]
+            name = parts[0]
+            num = parts[1] or None
+        elif "#" in chunk:
+            parts = [p.strip() for p in chunk.split("#", 1)]
+            name = parts[0]
+            num = parts[1] or None
+        if num is None and idx < len(num_chunks):
+            num = num_chunks[idx]
+        name = (name or "").strip() or "Original"
+        num = num.strip() if num and num.strip() else None
+        key = (name.lower(), (num or "").lower())
+        if key not in seen:
+            seen.add(key)
+            pairs.append((name, num))
+    return pairs or [("Original", None)]
+
+
+def format_sources(
+    sources: list[Any] | None = None,
+    fallback_source: str | None = None,
+    fallback_problem: str | None = None,
+) -> str:
+    """Format one or more source entries into a clean human-readable string."""
+    items: list[str] = []
+    if sources:
+        for entry in sources:
+            if isinstance(entry, dict):
+                name = (entry.get("source") or "").strip()
+                num = (entry.get("source_problem") or "").strip()
+            else:
+                name = (entry[0] or "").strip() if len(entry) > 0 and entry[0] else ""
+                num = (entry[1] or "").strip() if len(entry) > 1 and entry[1] else ""
+            if not name:
+                continue
+            items.append(f"{name} #{num}" if num else name)
+    if items:
+        return ", ".join(items)
+    src = (fallback_source or "").strip() or "Original"
+    sp = (fallback_problem or "").strip()
+    return f"{src} #{sp}" if sp else src
+
+
+def problem_embed(problem: Dict[str, Any], statement: str | None = None, stats: Dict | None = None) -> discord.Embed:
+    has_answer = bool((problem.get("answer_latex") or "").strip()) or problem.get("numeric_answer") is not None or problem.get("problem_type") == "mcq"
+    ptype = "Proof / Derivation" if not has_answer else problem.get("problem_type", "subjective").title()
+    embed = discord.Embed(
+        title=f"Problem #{problem['id']}",
+        color=discord.Color.blurple()
+    )
+    embed.description = statement if statement is not None else ""
+    topic_label = problem["subject"].replace("_", " ").title()
+    embed.add_field(name="Topic", value=f"||{topic_label}||", inline=True)
+    embed.add_field(name="Difficulty", value=f"||D{problem['difficulty']}||", inline=True)
+    embed.add_field(name="Type", value=ptype, inline=True)
+
+    sources_list = problem.get("sources")
+    source_str = format_sources(sources_list, problem.get("source"), problem.get("source_problem"))
+    citation = (problem.get("citation") or "").strip() or ""
+    if citation:
+        source_str = f"{source_str} ({citation})"
+    if len(source_str) > 1000:
+        source_str = source_str[:997] + "..."
+    source_label = "Sources" if (sources_list and len(sources_list) > 1) else "Source"
+
+    embed.add_field(name=source_label, value=f"||{source_str}||", inline=True)
+
+    if stats:
+        attempts = stats.get("times_attempted", 0)
+        solved = stats.get("times_solved", 0)
+        solve_rate = stats.get("solve_rate", 0)
+        med_rating = stats.get("median_rating", stats.get("average_rating", 0.0))
+        rating_count = stats.get("rating_count", 0)
+
+        rating_str = f"{med_rating}/10 ({rating_count})" if rating_count > 0 else "Unrated"
+        stats_text = (
+            f"Attempted: {attempts} | Solved: {solved} | Solve Rate: {solve_rate}%\n"
+            f"Community Rating (Median): {rating_str}"
+        )
+
+        embed.add_field(name="Statistics", value=stats_text, inline=False)
+
+    img_ref = problem.get("image_url")
+    if img_ref:
+        local_path = resolve_local_image(img_ref)
+        if local_path:
+            embed.set_image(url=f"attachment://{local_path.name}")
+        elif str(img_ref).startswith(("http://", "https://")):
+            embed.set_image(url=img_ref)
+
+    footer_actions = "Hint, Submit Answer, View Solution, Stats, !rate <id> <rating>, or Report" if has_answer else "Hint, View Solution, Stats, or Report"
+    embed.set_footer(text=f"Actions: {footer_actions}")
+    return embed

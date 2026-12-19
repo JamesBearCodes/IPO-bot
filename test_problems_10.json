@@ -1,0 +1,158 @@
+[
+  {
+    "statement": "A particle moves along the x-axis according to the equation $x(t) = 3t^2 - 2t^3$. Find the maximum positive displacement from the origin.",
+    "subject": "mechanics",
+    "difficulty": 4,
+    "problem_type": "subjective",
+    "final_answer": "0.5 m",
+    "official_solution": "To find the maximum positive displacement, take the derivative of $x(t)$ with respect to time $t$ and set it to zero: $\\frac{dx}{dt} = 6t - 6t^2 = 0 \\implies t = 1\\text{ s}$. Substituting $t = 1$ into $x(t)$, we get $x(1) = 3(1)^2 - 2(1)^3 = 1\\text{ m}$.",
+    "hints": [
+      "Differentiate the position equation with respect to time to find velocity.",
+      "Set velocity to zero to find the time at which displacement is maximized."
+    ],
+    "source": "Irodov",
+    "source_problem": "1.12"
+  },
+  {
+    "statement": "A uniform electric field $\\mathbf{E} = E_0 \\hat{i}$ passes through a cube of side $L$ oriented with its faces parallel to the coordinate planes. What is the total electric flux through the cube?",
+    "subject": "electromagnetism",
+    "difficulty": 3,
+    "problem_type": "mcq",
+    "final_answer": "A",
+    "options": {
+      "A": "0",
+      "B": "$E_0 L^2$",
+      "C": "$6 E_0 L^2$",
+      "D": "$2 E_0 L^2$"
+    },
+    "correct_option": "A",
+    "official_solution": "By Gauss's Law or direct surface integration, the inward flux through the left face equals the outward flux through the right face. Total net flux is zero since no charge is enclosed inside the cube.",
+    "hints": [
+      "Consider the flux entering the face perpendicular to the x-axis and exiting the opposite face."
+    ],
+    "source": "NSEP",
+    "source_problem": "2023-05"
+  },
+  {
+    "statement": "An ideal Carnot engine operates between reservoirs at temperatures $500\\text{ K}$ and $300\\text{ K}$. If it absorbs $1200\\text{ J}$ of heat from the hot reservoir per cycle, calculate the work done per cycle in joules.",
+    "subject": "thermodynamics",
+    "difficulty": 5,
+    "problem_type": "subjective",
+    "final_answer": "480 J",
+    "official_solution": "Efficiency of Carnot engine is given by $\\eta = 1 - \\frac{T_c}{T_h} = 1 - \\frac{300}{500} = 0.4$ or $40\\%$. Work done $W = \\eta \\times Q_h = 0.4 \\times 1200\\text{ J} = 480\\text{ J}$.",
+    "hints": [
+      "Calculate the thermal efficiency using the source and sink temperatures.",
+      "Multiply efficiency by heat absorbed from the hot reservoir."
+    ],
+    "source": "Krotov",
+    "source_problem": "3.4"
+  },
+  {
+    "statement": "In a Young's double slit experiment, light of wavelength $500\\text{ nm}$ is used. The slit separation is $1.0\\text{ mm}$ and the screen is $2.0\\text{ m}$ away. (a) Find the fringe width $\\beta$. (b) Find the distance of the 3rd bright fringe from the central maximum.",
+    "subject": "waves_optics",
+    "difficulty": 6,
+    "problem_type": "subjective",
+    "final_answer": "(a) 1 mm (b) 3 mm",
+    "official_solution": "(a) Fringe width $\\beta = \\frac{\\lambda D}{d} = \\frac{500 \\times 10^{-9} \\times 2.0}{1.0 \\times 10^{-3}} = 1\\text{ mm}$. (b) Distance of 3rd bright fringe $x_3 = 3\\beta = 3\\text{ mm}$.",
+    "hints": [
+      "Use formula $\\beta = \\lambda D / d$ for fringe width.",
+      "Multiply fringe width by the fringe order $n$."
+    ],
+    "source": "Pathfinder",
+    "source_problem": "4.15"
+  },
+  {
+    "statement": "Light of wavelength $400\\text{ nm}$ falls on a metal surface with a work function of $2.0\\text{ eV}$. What is the maximum kinetic energy of emitted photoelectrons in eV? (Take $hc \\approx 1240\\text{ eV}\\cdot\\text{nm}$)",
+    "subject": "modern_physics",
+    "difficulty": 5,
+    "problem_type": "subjective",
+    "final_answer": "1.1 eV",
+    "official_solution": "Energy of incident photon $E = \\frac{hc}{\\lambda} = \\frac{1240\\text{ eV}\\cdot\\text{nm}}{400\\text{ nm}} = 3.1\\text{ eV}$. Maximum kinetic energy $K_{\\max} = E - \\Phi = 3.1\\text{ eV} - 2.0\\text{ eV} = 1.1\\text{ eV}$.",
+    "hints": [
+      "Calculate photon energy using $E = hc/\\lambda$.",
+      "Subtract the work function from photon energy."
+    ],
+    "source": "INPhO",
+    "source_problem": "2021-02"
+  },
+  {
+    "statement": "A simple pendulum of length $L$ has a time period $T$. If the length is increased by $21\\%$, the percentage increase in its time period is:",
+    "subject": "shm",
+    "difficulty": 4,
+    "problem_type": "mcq",
+    "final_answer": "A",
+    "options": {
+      "A": "10%",
+      "B": "21%",
+      "C": "42%",
+      "D": "5%"
+    },
+    "correct_option": "A",
+    "official_solution": "Time period $T = 2\\pi\\sqrt{L/g} \\implies T \\propto \\sqrt{L}$. Taking differentials: $\\frac{\\Delta T}{T} = \\frac{1}{2} \\frac{\\Delta L}{L} = \\frac{1}{2} (21\\%) = 10.5\\% \\approx 10\\%$.",
+    "hints": [
+      "Relate time period $T$ to length $L$ via square root proportionality."
+    ],
+    "source": "NSEP",
+    "source_problem": "2022-11"
+  },
+  {
+    "statement": "A solid block of density $2000\\text{ kg/m}^3$ is weighed in air and then completely immersed in water (density $1000\\text{ kg/m}^3$). What percentage of its apparent weight in water is its weight in air?",
+    "subject": "fluids",
+    "difficulty": 5,
+    "problem_type": "subjective",
+    "final_answer": "200%",
+    "official_solution": "Weight in air $W = \\rho_{obj} V g$. Apparent weight in water $W' = (\\rho_{obj} - \\rho_{water}) V g = (2000 - 1000)Vg = 1000 V g$. Thus $W / W' = 2000/1000 = 2 = 200\\%$.",
+    "hints": [
+      "Apparent weight equals true weight minus buoyant force."
+    ],
+    "source": "Irodov",
+    "source_problem": "2.10"
+  },
+  {
+    "statement": "A satellite orbits the Earth at a height equal to the Earth's radius $R$. What is the orbital speed of the satellite? (Mass of Earth = $M$, Radius = $R$, Gravitational constant = $G$)",
+    "subject": "gravitation",
+    "difficulty": 6,
+    "problem_type": "subjective",
+    "final_answer": "sqrt(GM / 2R)",
+    "official_solution": "Orbital radius $r = R + R = 2R$. Equating gravitational force to centripetal force: $\\frac{GmM}{(2R)^2} = \\frac{mv^2}{2R} \\implies v = \\sqrt{\\frac{GM}{2R}}$.",
+    "hints": [
+      "Note that the orbital radius is distance from Earth's center, which is $R + R = 2R$."
+    ],
+    "source": "Krotov",
+    "source_problem": "1.45"
+  },
+  {
+    "statement": "In a vernier caliper, 10 main scale divisions equal 9 vernier scale divisions. If 1 main scale division is $1\\text{ mm}$, the least count of the instrument is:",
+    "subject": "experimental_physics",
+    "difficulty": 3,
+    "problem_type": "mcq",
+    "final_answer": "B",
+    "options": {
+      "A": "0.01 cm",
+      "B": "0.01 mm",
+      "C": "0.1 mm",
+      "D": "0.1 cm"
+    },
+    "correct_option": "C",
+    "official_solution": "Least count $LC = 1\\text{ MSD} - 1\\text{ VSD} = 1\\text{ mm} - \\frac{9}{10}\\text{ mm} = 0.1\\text{ mm} = 0.01\\text{ cm}$.",
+    "hints": [
+      "Least count is 1 Main Scale Division minus 1 Vernier Scale Division."
+    ],
+    "source": "NSEP",
+    "source_problem": "2020-01"
+  },
+  {
+    "statement": "A circular loop of wire of radius $0.1\\text{ m}$ is placed in a uniform magnetic field of $0.5\\text{ T}$ perpendicular to the plane of the loop. If the magnetic field drops to zero in $0.02\\text{ s}$, find the magnitude of the induced EMF in volts.",
+    "subject": "electromagnetism",
+    "difficulty": 5,
+    "problem_type": "subjective",
+    "final_answer": "0.785 V",
+    "official_solution": "Area $A = \\pi r^2 = \\pi (0.1)^2 = 0.01\\pi\\text{ m}^2$. Initial flux $\\Phi_i = B A = 0.5 \\times 0.01\\pi = 0.005\\pi\\text{ Wb}$. Induced EMF $\\mathcal{E} = \\frac{\\Delta \\Phi}{\\Delta t} = \\frac{0.005\\pi}{0.02} = 0.25\\pi \\approx 0.785\\text{ V}$.",
+    "hints": [
+      "Calculate initial magnetic flux $\\Phi = B \\cdot \\pi r^2$.",
+      "Apply Faraday's law of induction $\\mathcal{E} = |\\Delta \\Phi / \\Delta t|$."
+    ],
+    "source": "Irodov",
+    "source_problem": "3.100"
+  }
+]

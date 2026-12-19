@@ -1,0 +1,125 @@
+===========================================================
+  IPO PHYSICS BOT — LOCAL SETUP & OPERATIONS GUIDE
+===========================================================
+
+1. DISCORD APPLICATION SETUP
+-----------------------------------------------------------
+  a) Go to https://discord.com/developers/applications
+  b) Create an Application and add a Bot
+  c) Under Bot -> Privileged Gateway Intents, enable:
+       - Server Members Intent
+       - Message Content Intent
+  d) Copy your bot token into .env (never commit .env to git)
+  e) Invite the bot with scopes `bot` + `applications.commands`
+     and permissions:
+       - View Channels, Send Messages, Send Messages in Threads
+       - Embed Links, Attach Files, Read Message History
+       - Mention @everyone, @here, and All Roles (or enable
+         "Allow anyone to @mention" on @verifiers and @daily)
+       - Create Public Threads
+       - Manage Channels, Move Members, Mute Members (for duels)
+
+
+2. CONFIGURE .env
+-----------------------------------------------------------
+  Copy .env.example to .env and set:
+    DISCORD_BOT_TOKEN=<your_bot_token>
+    GUILD_ID=<your_server_id>
+
+  Optional explicit IDs (if left 0, bot matches by name):
+    VERIFIERS_CHANNEL_ID=0      # matches #verifiers
+    VERIFIERS_ROLE_ID=0         # matches @verifiers
+    BOT_PINGS_CHANNEL_ID=0      # matches #bot-pings
+    DAILY_CHANNEL_ID=0          # matches #daily
+    DAILY_ROLE_ID=0             # matches @daily
+    REPORTS_CHANNEL_ID=0        # matches #problem-reports
+    FIXERS_ROLE_ID=0            # matches @problem fixers
+    MOD_CHANNEL_ID=0            # fallback mod/admin channel
+    ADMIN_ROLE_IDS=             # comma-separated admin role IDs
+
+  Production safety:
+    ALLOW_BOT_COMMANDS=false
+    ALLOWED_BOT_IDS=
+
+
+3. REQUIRED SERVER CHANNELS & ROLES
+-----------------------------------------------------------
+  Channels:
+    - #verifiers         (incoming submissions awaiting review)
+    - #bot-pings         (verify/decline notifications to proposers)
+    - #daily             (daily curated problem posts + threads)
+    - #problem-reports   (flagged problem reports)
+    - #admin             (optional duel dispute tickets)
+
+  Roles:
+    - verifiers          (can run !verify, !unverify, !unverified)
+    - daily              (pinged when a daily problem is curated)
+    - problem fixers     (pinged on reports; can !edit any problem)
+    - problem curators   (can curate daily/weekly/monthly problems)
+
+
+4. INSTALL & RUN LOCALLY
+-----------------------------------------------------------
+    pip install -r requirements.txt
+    python -m py_compile bot.py config.py database.py utils.py latex_renderer.py cogs\problems.py cogs\duel.py cogs\admin.py cogs\profile.py
+    python bot.py
+
+  Storage is 100% local (no cloud APIs or external storage):
+    - SQLite database:  temp/nsep.db
+    - JSON export:      problems.json (auto-synced on changes)
+    - SQL dump:         problems.sql  (auto-synced on changes)
+    - Diagram images:   assets/diagrams/
+
+
+5. GIT SETUP (VERSION CONTROL)
+-----------------------------------------------------------
+  The .gitignore file excludes .env, temp/, *.db, caches, and
+  unverified pending uploads. Run in the project folder:
+
+    git init
+    git add .
+    git commit -m "Initial IPO bot commit"
+    git remote add origin <your-github-repo-url>
+    git push -u origin main
+
+
+6. COMMANDS OVERVIEW
+-----------------------------------------------------------
+  Public:
+    !help [command] / /help [command]  — command list or detailed usage
+    !problem <id>                      — open exact problem ID
+    !search [d1] [d2] [topic]          — random unsolved problem (D1-D10)
+    !cproblem [d1 d2] [rating] [topic] — filter by median community rating
+    !problems [topic] [page]           — browse the problem bank
+    !source <name> [num]               — find problem by any attached source
+    !daily / !potd / !weekly / !monthly
+    !mock [ipho|inpho|nsep] | !mock [count] [d1] [d2] [topic]
+    !mark <id> <solved|todo|skipped|clear>  (!todo, !solved)
+    !mylist [todo|solved|skipped] [page]
+    !rate <id> <1-10> | !unrated
+    !bookmark <id> | !bookmarks [page]
+    !myproblems | !problem_stats <id> | !curator <id> | !report <id> <reason>
+    !addproblem <stmt> | <ans> | <sol> | <topic> | <diff> [| <sources>] [| <hints>]
+    /addproblem, /addimageproblem, /addmcq, /quickaddproblem
+    !edit <id> <statement|answer|solution|difficulty|topic|sources> <value>
+    !profile [@user] | !elo [@user] | !lb
+    Duels: !duel, !queue, !leavequeue, !queuestatus, !accept, !reject,
+           !submit, !solution, !draw, !resign, !cancel, !duelstatus, !duelhistory
+
+  Verifiers / Curators / Admins (see /adminhelp):
+    !verify <sub_id>, !unverify <sub_id> <reason>, !unverified [page]
+    /daily_problem_curate, /weekly_problem_curate, /monthly_problem_curate
+    /reports, /resolvereport, /tickets, /resolveticket, /deleteproblem
+    /addsource, /deletesource, /sources
+    /import_bulk, /export_problems, /vacuum, /db_backup_status, /season_reset
+
+
+7. MULTI-SOURCE SYNTAX
+-----------------------------------------------------------
+  - Modals: separate multiple sources with `;`, e.g.
+      Irodov | 1.19; Krotov | 2.4
+    or in separate fields:
+      Source(s): Irodov; Krotov
+      Number(s): 1.19; 2.4
+  - Text commands (!addproblem, !edit sources):
+      Irodov #1.19; Krotov #2.4
