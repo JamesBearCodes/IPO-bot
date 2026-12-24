@@ -1407,6 +1407,8 @@ class ProblemView(discord.ui.View):
     def __init__(self, problem: dict | None = None):
         super().__init__(timeout=None)
         self.problem = problem
+        if problem is not None and self._is_proof_problem(problem):
+            self.remove_item(self.btn_submit)
 
     async def _resolve_problem(self, interaction: discord.Interaction) -> dict | None:
         if self.problem and self.problem.get("id") is not None:
@@ -1479,28 +1481,33 @@ class ProblemView(discord.ui.View):
 
         await db.record_problem_solution_view(str(interaction.user.id), problem["id"])
         await interaction.response.defer(ephemeral=False)
+        files: list[discord.File] = []
+        sol_clean = sol.strip()
+        is_stub_sol = (
+            sol_clean == "No official solution added."
+            or (bool(sol_img) and "See attached solution" in sol_clean and len(sol_clean) < 260)
+        )
+        if sol_clean and not is_stub_sol:
+            try:
+                buf = await asyncio.to_thread(render_latex_to_bytesio, sol_clean, heading="Official Solution")
+                files.append(discord.File(fp=buf, filename="solution.png", spoiler=True))
+            except Exception:
+                pass
         if sol_img:
             local_sol = resolve_local_image(sol_img)
             if local_sol:
-                await interaction.followup.send(
-                    f"Official Solution — Problem #{problem['id']} (click to reveal):",
-                    file=discord.File(str(local_sol), filename=local_sol.name, spoiler=True),
-                )
-            elif str(sol_img).startswith(("http://", "https://")):
-                await interaction.followup.send(
+                files.append(discord.File(str(local_sol), filename=local_sol.name, spoiler=True))
+            elif str(sol_img).startswith(("http://", "https://")) and not files:
+                return await interaction.followup.send(
                     f"Official Solution — Problem #{problem['id']} (click to reveal): ||{sol_img}||"
                 )
-            else:
-                await interaction.followup.send(f"Official Solution — Problem #{problem['id']}:\n||{sol}||")
+        if files:
+            await interaction.followup.send(
+                f"Official Solution — Problem #{problem['id']} (click to reveal):",
+                files=files,
+            )
         else:
-            try:
-                buf = await asyncio.to_thread(render_latex_to_bytesio, sol, heading="Official Solution")
-                await interaction.followup.send(
-                    f"Official Solution — Problem #{problem['id']} (click to reveal):",
-                    file=discord.File(fp=buf, filename="solution.png", spoiler=True),
-                )
-            except Exception:
-                await interaction.followup.send(f"Official Solution — Problem #{problem['id']}:\n||{sol}||")
+            await interaction.followup.send(f"Official Solution — Problem #{problem['id']}:\n||{sol_clean}||")
 
     @discord.ui.button(label="Stats", style=discord.ButtonStyle.secondary, custom_id="prob_btn_stats")
     async def btn_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -1966,10 +1973,11 @@ class MultiPartProblemView(discord.ui.View):
         hint_btn.callback = self._on_hint
         self.add_item(hint_btn)
 
+        active_part = self.parts[self.part_index] if (self.part_index is not None and self.part_index < len(self.parts)) else None
         submit_btn = discord.ui.Button(
             label="Submit Part",
             style=discord.ButtonStyle.primary,
-            disabled=(self.part_index is None),
+            disabled=(active_part is None or is_proof_part(active_part)),
             row=1,
         )
         submit_btn.callback = self._on_submit

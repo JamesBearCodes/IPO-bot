@@ -808,5 +808,8 @@ def part_embed(
         elif str(img_ref).startswith(("http://", "https://")):
             embed.set_image(url=img_ref)
 
-    embed.set_footer(text="Use Prev / Next or the dropdown to switch parts | Overview returns to the main statement")
+    if is_proof_part(part):
+        embed.set_footer(text="Proof / Derivation subpart — use Part Solution to compare | Overview returns to the main statement")
+    else:
+        embed.set_footer(text="Use Prev / Next or the dropdown to switch parts | Overview returns to the main statement")
     return embed
