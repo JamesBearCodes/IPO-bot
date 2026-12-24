@@ -13,13 +13,15 @@ from utils import resolve_local_image
 def _cleanup_problem_diagrams(problem: dict | None) -> None:
     if not problem:
         return
-    for key in ("image_url", "solution_image_url"):
-        path = resolve_local_image(problem.get(key))
-        if path and path.exists():
-            try:
-                path.unlink()
-            except Exception:
-                pass
+    targets = [problem] + list(problem.get("parts") or [])
+    for obj in targets:
+        for key in ("image_url", "solution_image_url"):
+            path = resolve_local_image(obj.get(key))
+            if path and path.exists():
+                try:
+                    path.unlink()
+                except Exception:
+                    pass
 
 
 class AdminCog(commands.Cog, name="Admin"):

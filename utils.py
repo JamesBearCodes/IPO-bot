@@ -31,8 +31,8 @@ RE_DURATION = re.compile(r"(\d+)\s*([hms])")
 RE_PART_LABEL = re.compile(r'(?:^|\s)(?:\(([a-zA-Z0-9]+)\)|([a-zA-Z0-9]+)\))\s*')
 RE_THOUSANDS_COMMA = re.compile(r'(?<=\d),(?=\d{3}(?:\D|$))')
 
-RE_MCQ_TOKEN = re.compile(r'(?:(?<=[(\[\s,;&+])|^|\b)([A-Da-d])(?=[)\]\s,;&+.]|$|\b)')
-RE_MCQ_RUN = re.compile(r'^[A-Da-d]{1,4}$')
+RE_MCQ_TOKEN = re.compile(r'(?:(?<=[(\[\s,;&+])|^|\b)([A-Ea-e])(?=[)\]\s,;&+.]|$|\b)')
+RE_MCQ_RUN = re.compile(r'^[A-Ea-e]{1,5}$')
 RE_MCQ_NOISE = re.compile(r'\b(?:options?|and|or)\b', re.IGNORECASE)
 
 RE_LATEX_TEXT_WRAP = re.compile(r'\\(?:text|mathrm|textrm)\{([^}]*)\}')
@@ -459,7 +459,7 @@ def parse_multipart_answers(text: str) -> List[str]:
 
 
 def parse_mcq_answers(text: str) -> list[str]:
-    """Parse and canonicalize single or multiple MCQ answer choices (A-D)."""
+    """Parse and canonicalize single or multiple MCQ answer choices (A-E)."""
     if not text:
         return []
     s = text.strip()
@@ -632,18 +632,74 @@ def format_sources(
     return f"{src} #{sp}" if sp else src
 
 
+def is_correct_part_answer(part: Dict[str, Any], submitted: str) -> bool:
+    """Check a submitted answer against a single subpart using its own problem_type."""
+    normalized_part = dict(part)
+    if not normalized_part.get("answer_latex") and normalized_part.get("final_answer") is not None:
+        normalized_part["answer_latex"] = normalized_part["final_answer"]
+    return is_correct_problem_answer(normalized_part, submitted)
+
+
+def is_proof_part(part: Dict[str, Any]) -> bool:
+    """Return True when a subpart is a proof/derivation with no auto-graded answer."""
+    ptype = (part.get("problem_type") or "subjective").lower()
+    if ptype == "mcq" or part.get("correct_option"):
+        return False
+    if ptype == "numerical" and part.get("numeric_answer") is not None:
+        return False
+    ans = (part.get("final_answer") or part.get("answer_latex") or "").strip()
+    return not bool(ans)
+
+
 def problem_embed(problem: Dict[str, Any], statement: str | None = None, stats: Dict | None = None) -> discord.Embed:
-    has_answer = bool((problem.get("answer_latex") or "").strip()) or problem.get("numeric_answer") is not None or problem.get("problem_type") == "mcq"
-    raw_ptype = (problem.get("problem_type") or "subjective").lower()
-    ptype = "Proof / Derivation" if not has_answer else ("MCQ" if raw_ptype == "mcq" else raw_ptype.title())
-    embed = discord.Embed(
-        title=f"Problem #{problem['id']}",
-        color=discord.Color.blurple()
+    parts = problem.get("parts") or []
+    is_mp = bool(problem.get("is_multipart") or parts)
+    part_count = len(parts) if parts else int(problem.get("part_count") or 0)
+    category_raw = (problem.get("category") or "theory").lower()
+    category_label = "Experimental" if category_raw == "experimental" else "Theory"
+
+    has_answer = (
+        bool((problem.get("answer_latex") or "").strip())
+        or problem.get("numeric_answer") is not None
+        or problem.get("problem_type") == "mcq"
     )
-    embed.description = statement if statement is not None else ""
+    raw_ptype = (problem.get("problem_type") or "subjective").lower()
+    if is_mp:
+        ptype = f"Multi-Part ({part_count} parts)" if part_count else "Multi-Part"
+    elif not has_answer:
+        ptype = "Proof / Derivation"
+    elif raw_ptype == "mcq":
+        ptype = "MCQ"
+    else:
+        ptype = raw_ptype.title()
+
+    title_prefix = "Experimental Problem" if category_raw == "experimental" else "Problem"
+    embed = discord.Embed(
+        title=f"{title_prefix} #{problem['id']}",
+        color=discord.Color.teal() if category_raw == "experimental" else discord.Color.blurple(),
+    )
+    if statement is not None:
+        embed.description = statement
+    elif is_mp and parts:
+        summary_lines = []
+        for idx, pt in enumerate(parts[:20], 1):
+            lbl = pt.get("label") or pt.get("part_label") or f"({idx})"
+            pt_type = (pt.get("problem_type") or "subjective").title()
+            if is_proof_part(pt):
+                pt_type = "Proof"
+            pts = pt.get("points")
+            pts_str = f" [{pts:g} pts]" if pts is not None else ""
+            summary_lines.append(f"• **{lbl}** — {pt_type}{pts_str}")
+        if len(parts) > 20:
+            summary_lines.append(f"• ... and {len(parts) - 20} more part(s)")
+        embed.description = "**Subparts:**\n" + "\n".join(summary_lines)
+    else:
+        embed.description = ""
+
     topic_label = problem["subject"].replace("_", " ").title()
     embed.add_field(name="Topic", value=f"||{topic_label}||", inline=True)
     embed.add_field(name="Difficulty", value=f"||D{problem['difficulty']}||", inline=True)
+    embed.add_field(name="Category", value=category_label, inline=True)
     embed.add_field(name="Type", value=ptype, inline=True)
 
     sources_list = problem.get("sources")
@@ -680,10 +736,77 @@ def problem_embed(problem: Dict[str, Any], statement: str | None = None, stats: 
         elif str(img_ref).startswith(("http://", "https://")):
             embed.set_image(url=img_ref)
 
-    footer_actions = (
-        "Buttons: Hint, Submit Answer, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
-        if has_answer
-        else "Buttons: Hint, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
-    )
+    if is_mp:
+        footer_actions = "Select a subpart from the menu or use Prev / Next | Per-part Hint, Submit Answer, View Solution"
+    else:
+        footer_actions = (
+            "Buttons: Hint, Submit Answer, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
+            if has_answer
+            else "Buttons: Hint, View Solution, Stats, Report, Bookmark, Mark Solved, To-Do, Rate, Next"
+        )
     embed.set_footer(text=footer_actions)
+    return embed
+
+
+def part_embed(
+    problem: Dict[str, Any],
+    part: Dict[str, Any],
+    part_index: int,
+    total_parts: int,
+    status_info: Dict[str, Any] | None = None,
+) -> discord.Embed:
+    """Build the embed for a specific subpart inside a multi-part problem."""
+    lbl = part.get("label") or part.get("part_label") or f"({part_index + 1})"
+    pt_type_raw = (part.get("problem_type") or "subjective").lower()
+    if is_proof_part(part):
+        pt_type_lbl = "Proof / Derivation"
+    elif pt_type_raw == "mcq":
+        pt_type_lbl = "MCQ"
+    elif pt_type_raw == "numerical":
+        unit = (part.get("numeric_unit") or "").strip()
+        pt_type_lbl = f"Numerical ({unit})" if unit else "Numerical"
+    else:
+        pt_type_lbl = pt_type_raw.title()
+
+    category_raw = (problem.get("category") or "theory").lower()
+    title_prefix = "Experimental Problem" if category_raw == "experimental" else "Problem"
+    embed = discord.Embed(
+        title=f"{title_prefix} #{problem['id']} — Part {lbl} ({part_index + 1}/{total_parts})",
+        color=discord.Color.green() if (status_info and status_info.get("solved")) else (
+            discord.Color.teal() if category_raw == "experimental" else discord.Color.blurple()
+        ),
+    )
+
+    if pt_type_raw == "mcq" and part.get("options"):
+        opts = part["options"]
+        if isinstance(opts, dict):
+            opt_lines = "\n".join(f"**{k})** {v}" for k, v in opts.items())
+            embed.description = f"**Options:**\n{opt_lines}"
+
+    embed.add_field(name="Part Type", value=pt_type_lbl, inline=True)
+    if part.get("points") is not None:
+        embed.add_field(name="Points", value=f"{part['points']:g}", inline=True)
+    hints = part.get("hints") or []
+    hints_used = (status_info or {}).get("hints_used", 0)
+    embed.add_field(name="Hints", value=f"{hints_used}/{len(hints)} viewed", inline=True)
+
+    if status_info and status_info.get("solved"):
+        status_txt = "Solved"
+    elif status_info and status_info.get("viewed_solution"):
+        status_txt = "Solution Viewed"
+    elif status_info and status_info.get("attempted"):
+        status_txt = f"Attempted ({status_info.get('attempts', 1)})"
+    else:
+        status_txt = "Unsolved"
+    embed.add_field(name="Your Status", value=status_txt, inline=True)
+
+    img_ref = part.get("image_url")
+    if img_ref:
+        local_path = resolve_local_image(img_ref)
+        if local_path:
+            embed.set_image(url=f"attachment://{local_path.name}")
+        elif str(img_ref).startswith(("http://", "https://")):
+            embed.set_image(url=img_ref)
+
+    embed.set_footer(text="Use Prev / Next or the dropdown to switch parts | Overview returns to the main statement")
     return embed

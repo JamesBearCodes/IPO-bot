@@ -180,8 +180,9 @@ def _build_help_embed() -> discord.Embed:
         name="Problems and Practice",
         value=(
             "`!problem <id>` — Open a problem by exact ID\n"
-            "`!search [d1] [d2] [topic]` — Random unsolved problem (D1-D10)\n"
-            "`!cproblem [args]` — Filter by median community rating\n"
+            "`!search [d1] [d2] [topic]` — Random unsolved theory problem (D1-D10)\n"
+            "`!experiment [d1] [d2] [topic]` — Random unsolved experimental problem\n"
+            "`!cproblem [args]` — Filter theory problems by median community rating\n"
             "`!problems [topic] [page]` — Browse the problem bank\n"
             "`!source <name> [num]` — Find by any source (`!sources`)\n"
             "`!daily` (`!potd`), `!weekly`, `!monthly` — Curated sets\n"
@@ -227,14 +228,20 @@ COMMAND_HELP: dict[str, dict] = {
     },
     "problem": {
         "usage": "`!problem <id>` or `/problem <id>`",
-        "desc": "Open a specific problem by its exact numeric ID.",
+        "desc": "Open a specific problem by its exact numeric ID (including interactive multi-part navigation).",
         "examples": "`!problem 1`\n`!problem 12`",
     },
     "search": {
         "usage": "`!search [min_diff] [max_diff] [topic]` or `/search`",
-        "desc": "Pick a random unsolved problem in difficulty D1-D10 and optional topic.",
+        "desc": "Pick a random unsolved **theory** problem in difficulty D1-D10 and optional topic. Use `!experiment` for experimental problems.",
         "examples": "`!search`\n`!search 3 7 mech`\n`!search d1 d5 em`\n`!search waves`",
         "notes": "Topics: `mech` (`m`), `thermo` (`th`), `em`, `waves` (`wo`), `modern` (`mp`), `shm`, `fluids` (`fl`), `gravitation` (`gr`), `exp`.",
+    },
+    "experiment": {
+        "usage": "`!experiment [min_diff] [max_diff] [topic]` or `/experiment`",
+        "desc": "Pick a random unsolved **experimental** problem in difficulty D1-D10 and optional topic.",
+        "examples": "`!experiment`\n`!experiment 8 10`\n`!experiment 7 10 exp`",
+        "aliases": "experimental, exp",
     },
     "cproblem": {
         "usage": "`!cproblem [min_diff max_diff] [min_rating] [topic]` or `/cproblem`",
@@ -584,7 +591,7 @@ async def setup_hook():
 
 def main():
     if not DISCORD_TOKEN:
-        raise RuntimeError("Set DISCORD_TOKEN.")
+        raise RuntimeError("Set DISCORD_BOT_TOKEN (or DISCORD_TOKEN) in your environment or .env file.")
     bot.run(DISCORD_TOKEN)
 
 if __name__ == "__main__":

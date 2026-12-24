@@ -89,7 +89,9 @@ CREATE TABLE IF NOT EXISTS problems (
     created_by    TEXT NOT NULL,
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     source        TEXT,
-    source_problem TEXT
+    source_problem TEXT,
+    category      TEXT NOT NULL DEFAULT 'theory',
+    is_multipart  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS duels (
@@ -159,7 +161,7 @@ CREATE TABLE IF NOT EXISTS duel_tickets (
 CREATE TABLE IF NOT EXISTS problem_options (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     problem_id INTEGER NOT NULL,
-    option_key TEXT NOT NULL CHECK(option_key IN ('A', 'B', 'C', 'D')),
+    option_key TEXT NOT NULL CHECK(option_key IN ('A', 'B', 'C', 'D', 'E')),
     option_text TEXT NOT NULL,
     UNIQUE(problem_id, option_key),
     FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
@@ -281,7 +283,9 @@ CREATE TABLE IF NOT EXISTS pending_problems (
     review_reason       TEXT,
     verified_problem_id INTEGER,
     created_at          TEXT NOT NULL DEFAULT (datetime('now')),
-    reviewed_at         TEXT
+    reviewed_at         TEXT,
+    category            TEXT NOT NULL DEFAULT 'theory',
+    parts_json          TEXT
 );
 
 -- Performance and covering indexes
@@ -332,6 +336,67 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_problem_sources_unique
     ON problem_sources(problem_id, LOWER(source), LOWER(COALESCE(source_problem, '')));
 CREATE INDEX IF NOT EXISTS idx_problem_sources_lookup
     ON problem_sources(LOWER(source), LOWER(COALESCE(source_problem, '')));
+
+CREATE TABLE IF NOT EXISTS problem_parts (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    problem_id         INTEGER NOT NULL,
+    part_order         INTEGER NOT NULL,
+    part_label         TEXT NOT NULL,
+    statement          TEXT NOT NULL,
+    problem_type       TEXT NOT NULL DEFAULT 'subjective',
+    final_answer       TEXT NOT NULL DEFAULT '',
+    options_json       TEXT,
+    correct_option     TEXT,
+    numeric_answer     REAL,
+    numeric_tolerance  REAL,
+    numeric_unit       TEXT,
+    official_solution  TEXT NOT NULL DEFAULT '',
+    hints_json         TEXT,
+    image_url          TEXT,
+    solution_image_url TEXT,
+    points             REAL,
+    UNIQUE(problem_id, part_order),
+    FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_problem_parts_problem ON problem_parts(problem_id, part_order);
+
+CREATE TABLE IF NOT EXISTS problem_part_attempts (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          TEXT NOT NULL,
+    problem_id       INTEGER NOT NULL,
+    part_id          INTEGER NOT NULL,
+    submitted_answer TEXT NOT NULL,
+    is_correct       INTEGER NOT NULL DEFAULT 0,
+    hints_used       INTEGER NOT NULL DEFAULT 0,
+    attempted_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
+    FOREIGN KEY (part_id) REFERENCES problem_parts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_part_attempts_user_prob
+    ON problem_part_attempts(user_id, problem_id, part_id, is_correct);
+
+CREATE TABLE IF NOT EXISTS problem_part_hint_views (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL,
+    problem_id  INTEGER NOT NULL,
+    part_id     INTEGER NOT NULL,
+    hint_number INTEGER NOT NULL CHECK(hint_number BETWEEN 1 AND 3),
+    viewed_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, part_id, hint_number),
+    FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
+    FOREIGN KEY (part_id) REFERENCES problem_parts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS problem_part_solution_views (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    TEXT NOT NULL,
+    problem_id INTEGER NOT NULL,
+    part_id    INTEGER NOT NULL,
+    viewed_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, part_id),
+    FOREIGN KEY (problem_id) REFERENCES problems(id) ON DELETE CASCADE,
+    FOREIGN KEY (part_id) REFERENCES problem_parts(id) ON DELETE CASCADE
+);
 """
 
 
@@ -360,6 +425,8 @@ async def init_db():
                 "solution_image_url": "TEXT",
                 "source": "TEXT",
                 "source_problem": "TEXT",
+                "category": "TEXT NOT NULL DEFAULT 'theory'",
+                "is_multipart": "INTEGER NOT NULL DEFAULT 0",
             }
             for column, definition in additions.items():
                 if column not in problem_cols:
@@ -395,6 +462,35 @@ async def init_db():
             pend_cols = {row[1] for row in await cur_pend.fetchall()}
             if "sources_json" not in pend_cols:
                 await db.execute("ALTER TABLE pending_problems ADD COLUMN sources_json TEXT")
+            if "category" not in pend_cols:
+                await db.execute("ALTER TABLE pending_problems ADD COLUMN category TEXT NOT NULL DEFAULT 'theory'")
+            if "parts_json" not in pend_cols:
+                await db.execute("ALTER TABLE pending_problems ADD COLUMN parts_json TEXT")
+
+            # Migrate problem_options CHECK constraint to allow 'E' (5-option MCQs like F=ma)
+            po_sql_row = await (await db.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='problem_options'"
+            )).fetchone()
+            if po_sql_row and po_sql_row[0] and "'E'" not in po_sql_row[0]:
+                await db.execute("PRAGMA foreign_keys = OFF")
+                await db.execute("""
+                    CREATE TABLE problem_options_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        problem_id INTEGER NOT NULL,
+                        option_key TEXT NOT NULL CHECK(option_key IN ('A', 'B', 'C', 'D', 'E')),
+                        option_text TEXT NOT NULL,
+                        UNIQUE(problem_id, option_key),
+                        FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
+                    )
+                """)
+                await db.execute(
+                    "INSERT INTO problem_options_new (id, problem_id, option_key, option_text) "
+                    "SELECT id, problem_id, option_key, option_text FROM problem_options"
+                )
+                await db.execute("DROP TABLE problem_options")
+                await db.execute("ALTER TABLE problem_options_new RENAME TO problem_options")
+                await db.execute("CREATE INDEX IF NOT EXISTS idx_problem_options_problem ON problem_options(problem_id)")
+                await db.execute("PRAGMA foreign_keys = ON")
 
             # Backfill normalized problem_sources table for any existing problems
             await db.execute(
@@ -415,13 +511,23 @@ async def init_db():
             cur_s = await db.execute("SELECT count(*) FROM approved_sources")
             s_count = (await cur_s.fetchone())[0]
             if s_count == 0:
-                defaults = ["Irodov", "Krotov", "NSEP", "INPhO", "Pathfinder", "HC Verma", "Original"]
+                defaults = [
+                    "Irodov", "Krotov", "NSEP", "INPhO", "IPhO", "APhO", "EuPhO",
+                    "F=ma", "USAPhO", "CPhO", "NBPhO", "USA TST", "GPhO", "WoPhO", "ISPhO",
+                    "BPhO", "IZhO", "RMPh", "PanPhO", "AuPhO", "OPhO", "BAUPC", "Physics Cup", "UPhO", "Fyziklani",
+                    "Pathfinder", "HC Verma", "Original",
+                ]
                 await db.executemany(
                     "INSERT OR IGNORE INTO approved_sources (name, added_by) VALUES (?, 'system')",
                     [(s,) for s in defaults]
                 )
             else:
-                await db.execute("INSERT OR IGNORE INTO approved_sources (name, added_by) VALUES ('Original', 'system')")
+                for s_def in (
+                    "Original", "IPhO", "APhO", "EuPhO", "F=ma", "USAPhO", "CPhO",
+                    "NBPhO", "USA TST", "GPhO", "WoPhO", "ISPhO",
+                    "BPhO", "IZhO", "RMPh", "PanPhO", "AuPhO", "OPhO", "BAUPC", "Physics Cup", "UPhO", "Fyziklani",
+                ):
+                    await db.execute("INSERT OR IGNORE INTO approved_sources (name, added_by) VALUES (?, 'system')", (s_def,))
 
             await db.execute("DROP TABLE IF EXISTS xp_log")
             await db.execute("DROP INDEX IF EXISTS idx_users_xp")
@@ -709,6 +815,194 @@ async def add_problem(latex_text: str, answer_latex: str, subject: str,
     return pid
 
 
+def _normalize_category(category: str | None) -> str:
+    raw = (category or "theory").strip().lower()
+    if raw in ("exp", "experiment", "experimental", "lab", "practical"):
+        return "experimental"
+    return "theory"
+
+
+def _normalize_parts_list(parts: list[dict] | None) -> list[dict]:
+    """Validate and normalize an ordered list of subparts for a multi-part problem."""
+    if not parts:
+        return []
+    from utils import sanitize_image_ref, parse_mcq_answers
+    normalized: list[dict] = []
+    for idx, raw in enumerate(parts, 1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"Subpart #{idx} must be an object.")
+        part_label = str(raw.get("label") or raw.get("part_label") or f"({chr(96 + idx) if idx <= 26 else idx})").strip()
+        statement = str(raw.get("statement") or raw.get("latex_text") or "").strip()
+        if not statement:
+            raise ValueError(f"Subpart {part_label} is missing its statement.")
+        ptype = str(raw.get("problem_type") or "subjective").strip().lower()
+        if ptype not in ("subjective", "numerical", "mcq"):
+            raise ValueError(f"Subpart {part_label} has unsupported problem_type '{ptype}'. Use subjective, numerical, or mcq.")
+        final_answer = str(raw.get("final_answer") or raw.get("answer_latex") or "").strip()
+        official_solution = str(raw.get("official_solution") or "").strip()
+
+        raw_opts = raw.get("options")
+        options_dict: dict[str, str] | None = None
+        if isinstance(raw_opts, dict) and raw_opts:
+            options_dict = {str(k).upper(): str(v).strip() for k, v in raw_opts.items()}
+        elif isinstance(raw_opts, list) and raw_opts:
+            options_dict = {chr(65 + i): str(v.get("text") if isinstance(v, dict) else v).strip() for i, v in enumerate(raw_opts)}
+        elif raw.get("options_json"):
+            try:
+                loaded_opts = json.loads(raw["options_json"]) if isinstance(raw["options_json"], str) else raw["options_json"]
+                if isinstance(loaded_opts, dict) and loaded_opts:
+                    options_dict = {str(k).upper(): str(v).strip() for k, v in loaded_opts.items()}
+                elif isinstance(loaded_opts, list) and loaded_opts:
+                    options_dict = {chr(65 + i): str(v).strip() for i, v in enumerate(loaded_opts)}
+            except Exception:
+                options_dict = None
+
+        correct_option = raw.get("correct_option")
+        if ptype == "mcq":
+            if not options_dict or len(options_dict) not in (4, 5):
+                raise ValueError(f"MCQ subpart {part_label} requires 4 or 5 options.")
+            parsed_mcq = parse_mcq_answers(str(correct_option or final_answer or ""))
+            if not parsed_mcq or any(opt not in "ABCDE" for opt in parsed_mcq):
+                raise ValueError(f"MCQ subpart {part_label} correct_option must be chosen from A, B, C, D, E.")
+            correct_option = ", ".join(parsed_mcq)
+            final_answer = correct_option
+
+        num_ans = raw.get("numeric_answer")
+        num_tol = raw.get("numeric_tolerance")
+        num_unit = raw.get("numeric_unit")
+        if ptype == "numerical":
+            if num_ans is None:
+                raise ValueError(f"Numerical subpart {part_label} requires numeric_answer.")
+            num_ans = float(num_ans)
+            if num_tol is None:
+                # Default 2% relative tolerance when omitted
+                num_tol = max(abs(num_ans) * 0.02, 1e-3) if num_ans != 0 else 1e-3
+            else:
+                num_tol = float(num_tol)
+                if num_tol < 0:
+                    raise ValueError(f"Numerical subpart {part_label} tolerance must be non-negative.")
+            num_unit = str(num_unit).strip() if num_unit is not None and str(num_unit).strip() else None
+        else:
+            num_ans = float(num_ans) if num_ans is not None else None
+            num_tol = float(num_tol) if num_tol is not None else None
+            num_unit = str(num_unit).strip() if num_unit is not None and str(num_unit).strip() else None
+
+        hints_raw = raw.get("hints")
+        if hints_raw is None and raw.get("hints_json"):
+            try:
+                hints_raw = json.loads(raw["hints_json"]) if isinstance(raw["hints_json"], str) else raw["hints_json"]
+            except Exception:
+                hints_raw = []
+        clean_hints = [
+            str(h.get("text") if isinstance(h, dict) else h).strip()
+            for h in (hints_raw or [])
+            if h and str(h.get("text") if isinstance(h, dict) else h).strip()
+        ][:3]
+
+        pts_raw = raw.get("points")
+        points = float(pts_raw) if pts_raw is not None and str(pts_raw).strip() != "" else None
+
+        normalized.append({
+            "part_order": int(raw.get("part_order") or idx),
+            "part_label": part_label,
+            "statement": statement,
+            "problem_type": ptype,
+            "final_answer": final_answer,
+            "options_json": json.dumps(options_dict, ensure_ascii=False) if options_dict else None,
+            "correct_option": str(correct_option).strip() if correct_option else None,
+            "numeric_answer": num_ans,
+            "numeric_tolerance": num_tol,
+            "numeric_unit": num_unit,
+            "official_solution": official_solution,
+            "hints_json": json.dumps(clean_hints, ensure_ascii=False) if clean_hints else None,
+            "image_url": sanitize_image_ref(raw.get("image_url")),
+            "solution_image_url": sanitize_image_ref(raw.get("solution_image_url")),
+            "points": points,
+        })
+    # Re-index part_order sequentially 1..N sorted by requested order
+    normalized.sort(key=lambda item: item["part_order"])
+    for idx, item in enumerate(normalized, 1):
+        item["part_order"] = idx
+    return normalized
+
+
+def _format_part_row(row: Any) -> dict:
+    d = dict(row)
+    d["hints"] = json.loads(d["hints_json"]) if d.get("hints_json") else []
+    d["options"] = json.loads(d["options_json"]) if d.get("options_json") else {}
+    d["label"] = d.get("part_label") or f"({d.get('part_order', 1)})"
+    d["answer_latex"] = d.get("final_answer") or ""
+    return d
+
+
+async def _sync_problem_parts_conn(
+    con: aiosqlite.Connection,
+    pid: int,
+    parts: list[dict] | None,
+) -> list[dict]:
+    clean_parts = _normalize_parts_list(parts)
+    await con.execute("DELETE FROM problem_parts WHERE problem_id = ?", (pid,))
+    if clean_parts:
+        await con.executemany(
+            """INSERT INTO problem_parts (
+                   problem_id, part_order, part_label, statement, problem_type,
+                   final_answer, options_json, correct_option,
+                   numeric_answer, numeric_tolerance, numeric_unit,
+                   official_solution, hints_json, image_url, solution_image_url, points
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (
+                    pid,
+                    p["part_order"],
+                    p["part_label"],
+                    p["statement"],
+                    p["problem_type"],
+                    p["final_answer"],
+                    p["options_json"],
+                    p["correct_option"],
+                    p["numeric_answer"],
+                    p["numeric_tolerance"],
+                    p["numeric_unit"],
+                    p["official_solution"],
+                    p["hints_json"],
+                    p["image_url"],
+                    p["solution_image_url"],
+                    p["points"],
+                )
+                for p in clean_parts
+            ],
+        )
+        await con.execute("UPDATE problems SET is_multipart = 1 WHERE id = ?", (pid,))
+    else:
+        await con.execute("UPDATE problems SET is_multipart = 0 WHERE id = ?", (pid,))
+    return clean_parts
+
+
+async def _attach_parts_conn(db: aiosqlite.Connection, items: list[dict]) -> list[dict]:
+    if not items:
+        return items
+    pids = [int(it["id"]) for it in items if it.get("id") is not None]
+    if not pids:
+        return items
+    placeholders = ",".join("?" * len(pids))
+    cur = await db.execute(
+        f"SELECT * FROM problem_parts WHERE problem_id IN ({placeholders}) ORDER BY problem_id ASC, part_order ASC",
+        pids,
+    )
+    rows = await cur.fetchall()
+    parts_map: dict[int, list[dict]] = {}
+    for r in rows:
+        pr = _format_part_row(r)
+        parts_map.setdefault(int(pr["problem_id"]), []).append(pr)
+    for it in items:
+        plist = parts_map.get(int(it["id"]), [])
+        it["parts"] = plist
+        it["part_count"] = len(plist)
+        if plist:
+            it["is_multipart"] = 1
+    return items
+
+
 async def get_problem(pid: int) -> dict | None:
     async with _lock:
         async with _connect() as db:
@@ -719,7 +1013,190 @@ async def get_problem(pid: int) -> dict | None:
                 return None
             result = dict(p)
             await _attach_sources_conn(db, [result])
+            await _attach_parts_conn(db, [result])
             return result
+
+
+async def get_problem_parts(problem_id: int) -> list[dict]:
+    async with _lock:
+        async with _connect() as db:
+            db.row_factory = aiosqlite.Row
+            rows = await (await db.execute(
+                "SELECT * FROM problem_parts WHERE problem_id = ? ORDER BY part_order ASC",
+                (int(problem_id),),
+            )).fetchall()
+            return [_format_part_row(r) for r in rows]
+
+
+async def get_problem_part(part_id: int) -> dict | None:
+    async with _lock:
+        async with _connect() as db:
+            db.row_factory = aiosqlite.Row
+            row = await (await db.execute(
+                "SELECT * FROM problem_parts WHERE id = ?",
+                (int(part_id),),
+            )).fetchone()
+            return _format_part_row(row) if row else None
+
+
+async def get_part_hint_view_count(user_id: str, part_id: int) -> int:
+    async with _lock:
+        async with _connect() as db:
+            row = await (await db.execute(
+                "SELECT COUNT(*) FROM problem_part_hint_views WHERE user_id = ? AND part_id = ?",
+                (str(user_id), int(part_id)),
+            )).fetchone()
+            return int(row[0]) if row else 0
+
+
+async def record_part_hint_view(user_id: str, problem_id: int, part_id: int, hint_number: int) -> None:
+    async with _lock:
+        async with _connect() as db:
+            await db.execute(
+                "INSERT OR IGNORE INTO problem_part_hint_views (user_id, problem_id, part_id, hint_number) VALUES (?, ?, ?, ?)",
+                (str(user_id), int(problem_id), int(part_id), max(1, min(3, int(hint_number)))),
+            )
+            await db.commit()
+
+
+async def record_part_solution_view(user_id: str, problem_id: int, part_id: int) -> None:
+    async with _lock:
+        async with _connect() as db:
+            await db.execute(
+                "INSERT OR IGNORE INTO problem_part_solution_views (user_id, problem_id, part_id) VALUES (?, ?, ?)",
+                (str(user_id), int(problem_id), int(part_id)),
+            )
+            await db.commit()
+
+
+async def has_user_viewed_part_solution(user_id: str, part_id: int) -> bool:
+    async with _lock:
+        async with _connect() as db:
+            row = await (await db.execute(
+                "SELECT 1 FROM problem_part_solution_views WHERE user_id = ? AND part_id = ? LIMIT 1",
+                (str(user_id), int(part_id)),
+            )).fetchone()
+            return bool(row)
+
+
+async def has_user_solved_part(user_id: str, part_id: int) -> bool:
+    async with _lock:
+        async with _connect() as db:
+            row = await (await db.execute(
+                "SELECT 1 FROM problem_part_attempts WHERE user_id = ? AND part_id = ? AND is_correct = 1 LIMIT 1",
+                (str(user_id), int(part_id)),
+            )).fetchone()
+            return bool(row)
+
+
+async def get_user_part_statuses(user_id: str, problem_id: int) -> dict[int, dict]:
+    """Return per-part progress map for a user on a multi-part problem."""
+    uid = str(user_id)
+    pid = int(problem_id)
+    async with _lock:
+        async with _connect() as db:
+            statuses: dict[int, dict] = {}
+            att_rows = await (await db.execute(
+                "SELECT part_id, MAX(is_correct) AS solved, COUNT(*) AS attempts "
+                "FROM problem_part_attempts WHERE user_id = ? AND problem_id = ? GROUP BY part_id",
+                (uid, pid),
+            )).fetchall()
+            for part_id, solved, attempts in att_rows:
+                statuses[int(part_id)] = {
+                    "solved": bool(solved),
+                    "attempted": attempts > 0,
+                    "attempts": int(attempts),
+                    "hints_used": 0,
+                    "viewed_solution": False,
+                }
+            hv_rows = await (await db.execute(
+                "SELECT part_id, COUNT(*) FROM problem_part_hint_views "
+                "WHERE user_id = ? AND problem_id = ? GROUP BY part_id",
+                (uid, pid),
+            )).fetchall()
+            for part_id, cnt in hv_rows:
+                entry = statuses.setdefault(int(part_id), {
+                    "solved": False, "attempted": False, "attempts": 0, "hints_used": 0, "viewed_solution": False,
+                })
+                entry["hints_used"] = int(cnt)
+            sv_rows = await (await db.execute(
+                "SELECT part_id FROM problem_part_solution_views WHERE user_id = ? AND problem_id = ?",
+                (uid, pid),
+            )).fetchall()
+            for (part_id,) in sv_rows:
+                entry = statuses.setdefault(int(part_id), {
+                    "solved": False, "attempted": False, "attempts": 0, "hints_used": 0, "viewed_solution": False,
+                })
+                entry["viewed_solution"] = True
+            return statuses
+
+
+async def record_part_attempt(
+    user_id: str,
+    problem_id: int,
+    part_id: int,
+    answer: str,
+    correct: bool,
+    hints_used: int = 0,
+) -> tuple[int, bool]:
+    """
+    Record an attempt on a subpart. If all graded subparts of `problem_id` are now solved,
+    also records a parent problem_attempts success row (if not already recorded).
+    Returns (attempt_id, all_graded_parts_solved).
+    """
+    uid = str(user_id)
+    pid = int(problem_id)
+    part_id_i = int(part_id)
+    async with _lock:
+        async with _connect() as db:
+            row = await db.execute(
+                "INSERT INTO problem_part_attempts (user_id, problem_id, part_id, submitted_answer, is_correct, hints_used) "
+                "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+                (uid, pid, part_id_i, answer, int(correct), max(0, int(hints_used))),
+            )
+            attempt_id = (await row.fetchone())[0]
+
+            all_solved = False
+            if correct:
+                graded_rows = await (await db.execute(
+                    "SELECT id FROM problem_parts WHERE problem_id = ? AND ("
+                    "  problem_type = 'mcq' "
+                    "  OR (problem_type = 'numerical' AND numeric_answer IS NOT NULL) "
+                    "  OR (TRIM(COALESCE(final_answer, '')) != '')"
+                    ")",
+                    (pid,),
+                )).fetchall()
+                graded_ids = {int(r[0]) for r in graded_rows}
+                if graded_ids:
+                    solved_rows = await (await db.execute(
+                        "SELECT DISTINCT part_id FROM problem_part_attempts "
+                        "WHERE user_id = ? AND problem_id = ? AND is_correct = 1",
+                        (uid, pid),
+                    )).fetchall()
+                    solved_ids = {int(r[0]) for r in solved_rows}
+                    if graded_ids.issubset(solved_ids):
+                        all_solved = True
+                        already = await (await db.execute(
+                            "SELECT 1 FROM problem_attempts WHERE user_id = ? AND problem_id = ? AND is_correct = 1 LIMIT 1",
+                            (uid, pid),
+                        )).fetchone()
+                        if not already:
+                            total_hints_row = await (await db.execute(
+                                "SELECT COUNT(*) FROM problem_part_hint_views WHERE user_id = ? AND problem_id = ?",
+                                (uid, pid),
+                            )).fetchone()
+                            total_hints = int(total_hints_row[0]) if total_hints_row else 0
+                            await db.execute(
+                                "INSERT INTO problem_attempts (user_id, problem_id, submitted_answer, is_correct, time_taken_seconds, hints_used) "
+                                "VALUES (?, ?, ?, 1, 0, ?)",
+                                (uid, pid, "[all parts solved]", total_hints),
+                            )
+                            await db.execute(
+                                "UPDATE problems SET use_count = use_count + 1, solve_count = solve_count + 1 WHERE id = ?",
+                                (pid,),
+                            )
+            await db.commit()
+            return attempt_id, all_solved
 
 
 async def _pick_random_problem(db: aiosqlite.Connection, where_sql: str, params: list, join_sql: str = "") -> dict | None:
@@ -741,11 +1218,14 @@ async def _pick_random_problem(db: aiosqlite.Connection, where_sql: str, params:
     await db.commit()
     result = dict(choice)
     await _attach_sources_conn(db, [result])
+    await _attach_parts_conn(db, [result])
     return result
 
 
 async def pick_problem(subject: str | None, difficulty: str | None,
-                       exclude_ids: list[int] | None = None) -> dict | None:
+                       exclude_ids: list[int] | None = None,
+                       category: str | None = None,
+                       exclude_multipart: bool = False) -> dict | None:
     """Pick a random problem matching optional filters without O(N log N) random sorting."""
     where_clauses = ["1=1"]
     params: list = []
@@ -755,6 +1235,11 @@ async def pick_problem(subject: str | None, difficulty: str | None,
     if difficulty is not None:
         where_clauses.append("p.difficulty = ?")
         params.append(str(difficulty).lower())
+    if category:
+        where_clauses.append("LOWER(COALESCE(p.category, 'theory')) = ?")
+        params.append(_normalize_category(category))
+    if exclude_multipart:
+        where_clauses.append("COALESCE(p.is_multipart, 0) = 0")
     if exclude_ids:
         placeholders = ",".join("?" * len(exclude_ids))
         where_clauses.append(f"p.id NOT IN ({placeholders})")
@@ -766,10 +1251,14 @@ async def pick_problem(subject: str | None, difficulty: str | None,
             return await _pick_random_problem(db, " AND ".join(where_clauses), params)
 
 
-async def pick_problem_range(subject: str, min_difficulty: int, max_difficulty: int) -> dict | None:
+async def pick_problem_range(subject: str, min_difficulty: int, max_difficulty: int,
+                             category: str | None = None) -> dict | None:
     """Pick a random problem matching a topic and D1-D10 difficulty range."""
     where_sql = "p.subject = ? AND CAST(p.difficulty AS INTEGER) BETWEEN ? AND ?"
-    params = [subject.lower(), int(min_difficulty), int(max_difficulty)]
+    params: list = [subject.lower(), int(min_difficulty), int(max_difficulty)]
+    if category:
+        where_sql += " AND LOWER(COALESCE(p.category, 'theory')) = ?"
+        params.append(_normalize_category(category))
 
     async with _lock:
         async with _connect() as db:
@@ -784,6 +1273,7 @@ async def pick_unsolved_or_random_problem(
     max_difficulty: int = 10,
     problem_type: str | None = None,
     exclude_id: int | None = None,
+    category: str | None = None,
 ) -> dict | None:
     """
     Pick a random problem with index-friendly lookup (NOT EXISTS + ID-only sampling).
@@ -798,6 +1288,9 @@ async def pick_unsolved_or_random_problem(
     if problem_type:
         where_clauses.append("p.problem_type = ?")
         params.append(problem_type.lower())
+    if category:
+        where_clauses.append("LOWER(COALESCE(p.category, 'theory')) = ?")
+        params.append(_normalize_category(category))
     if exclude_id is not None:
         where_clauses.append("p.id != ?")
         params.append(int(exclude_id))
@@ -858,7 +1351,8 @@ async def pick_problem_by_rating(
     max_difficulty: int = 10,
     min_rating: float = 1.0,
     min_ratings_count: int = 0,
-    user_id: str | None = None
+    user_id: str | None = None,
+    category: str | None = None,
 ) -> dict | None:
     """
     Pick a random problem filtered by community MEDIAN rating.
@@ -870,6 +1364,9 @@ async def pick_problem_by_rating(
     if subject:
         where_clauses.append("p.subject = ?")
         params.append(subject.lower())
+    if category:
+        where_clauses.append("LOWER(COALESCE(p.category, 'theory')) = ?")
+        params.append(_normalize_category(category))
     base_where = " AND ".join(where_clauses)
 
     async with _lock:
@@ -928,7 +1425,10 @@ async def pick_problem_by_rating(
                 return None
             await db.execute("UPDATE problems SET use_count = use_count + 1 WHERE id = ?", (chosen_id,))
             await db.commit()
-            return dict(choice)
+            result = dict(choice)
+            await _attach_sources_conn(db, [result])
+            await _attach_parts_conn(db, [result])
+            return result
 
 
 async def increment_solve_count(problem_id: int) -> None:
@@ -1314,6 +1814,8 @@ async def pick_duel_problem(subject: str | None = None, min_difficulty: int = 1,
     """Pick a random auto-gradable problem matching optional topic, D1-D10 difficulty range, and excluded IDs."""
     where_clauses = [
         "CAST(p.difficulty AS INTEGER) BETWEEN ? AND ?",
+        "LOWER(COALESCE(p.category, 'theory')) = 'theory'",
+        "COALESCE(p.is_multipart, 0) = 0",
         "(p.problem_type = 'mcq' OR COALESCE(TRIM(p.answer_latex), '') != '' OR p.numeric_answer IS NOT NULL)",
     ]
     params: list = [int(min_difficulty), int(max_difficulty)]
@@ -1427,6 +1929,10 @@ async def resolve_report(rid: int, resolved_by: str, action: str) -> tuple[bool,
 
 
 async def _delete_problem_rows_conn(db: aiosqlite.Connection, pid: int) -> None:
+    await db.execute("DELETE FROM problem_part_hint_views WHERE problem_id = ?", (pid,))
+    await db.execute("DELETE FROM problem_part_solution_views WHERE problem_id = ?", (pid,))
+    await db.execute("DELETE FROM problem_part_attempts WHERE problem_id = ?", (pid,))
+    await db.execute("DELETE FROM problem_parts WHERE problem_id = ?", (pid,))
     await db.execute("DELETE FROM problem_options WHERE problem_id = ?", (pid,))
     await db.execute("DELETE FROM problem_hints WHERE problem_id = ?", (pid,))
     await db.execute("DELETE FROM problem_sources WHERE problem_id = ?", (pid,))
@@ -1639,20 +2145,23 @@ def _validate_and_prepare_problem(
     source: str | None = None,
     source_problem: str | None = None,
     problem_id: int | None = None,
+    parts: list[dict] | None = None,
 ) -> tuple[str, str | None, list[str], str, str | None]:
-    if problem_type not in {"subjective", "mcq", "numerical"}:
+    if problem_type not in {"subjective", "mcq", "numerical", "multipart"}:
         raise ValueError("Unsupported problem type")
+    if problem_type == "multipart" and not parts:
+        raise ValueError("Multipart problems require at least one subpart in 'parts'")
     if not 1 <= int(difficulty) <= 10:
         raise ValueError("Difficulty must be D1-D10 (1-10)")
     if problem_id is not None and int(problem_id) < 1:
         raise ValueError("Problem ID must be a positive integer")
     if problem_type == "mcq":
-        if not options or len(options) != 4:
-            raise ValueError("MCQ problems require four options")
+        if not options or len(options) not in (4, 5):
+            raise ValueError("MCQ problems require 4 or 5 options")
         from utils import parse_mcq_answers
         parsed_opts = parse_mcq_answers(correct_option or final_answer or "")
-        if not parsed_opts or any(opt not in "ABCD" for opt in parsed_opts):
-            raise ValueError("MCQ correct option(s) must be chosen from A, B, C, D")
+        if not parsed_opts or any(opt not in "ABCDE" for opt in parsed_opts):
+            raise ValueError("MCQ correct option(s) must be chosen from A, B, C, D, E")
         correct_option = ", ".join(parsed_opts)
         final_answer = correct_option
     if problem_type == "numerical" and (numeric_answer is None or numeric_tolerance is None or numeric_tolerance < 0):
@@ -1692,7 +2201,17 @@ async def _insert_problem_conn(
     source_problem: str | None = None,
     sources: list[Any] | None = None,
     problem_id: int | None = None,
+    category: str = "theory",
+    parts: list[dict] | None = None,
 ) -> int:
+    clean_category = _normalize_category(category)
+    clean_parts_in = parts if parts else None
+    if clean_parts_in and problem_type not in ("multipart", "subjective", "numerical", "mcq"):
+        problem_type = "multipart"
+    is_multipart = 1 if clean_parts_in else 0
+    if clean_parts_in and problem_type == "subjective":
+        problem_type = "multipart"
+
     clean_pairs = _normalize_sources_list(sources=sources, source=source, source_problem=source_problem)
     primary_source, primary_num = clean_pairs[0]
     final_answer, correct_option, clean_hints, clean_source, clean_source_prob = _validate_and_prepare_problem(
@@ -1707,6 +2226,7 @@ async def _insert_problem_conn(
         source=primary_source,
         source_problem=primary_num,
         problem_id=problem_id,
+        parts=clean_parts_in,
     )
     await _check_duplicate_sources_conn(con, clean_pairs)
 
@@ -1719,11 +2239,13 @@ async def _insert_problem_conn(
         row = await con.execute(
             "INSERT INTO problems (id, latex_text, answer_latex, subject, difficulty, created_by, "
             "problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, "
-            "numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem, "
+            "category, is_multipart) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
             (pid_int, statement, final_answer, subject.lower(), str(difficulty), str(created_by),
              problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance,
-             numeric_unit, int(optical_image_enabled), stored_img, solution_image_url, clean_source, clean_source_prob),
+             numeric_unit, int(optical_image_enabled), stored_img, solution_image_url, clean_source, clean_source_prob,
+             clean_category, is_multipart),
         )
         pid = (await row.fetchone())[0]
         seq_row = await (await con.execute("SELECT seq FROM sqlite_sequence WHERE name = 'problems'")).fetchone()
@@ -1735,11 +2257,13 @@ async def _insert_problem_conn(
         row = await con.execute(
             "INSERT INTO problems (latex_text, answer_latex, subject, difficulty, created_by, "
             "problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, "
-            "numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem, "
+            "category, is_multipart) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
             (statement, final_answer, subject.lower(), str(difficulty), str(created_by),
              problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance,
-             numeric_unit, int(optical_image_enabled), stored_img, solution_image_url, clean_source, clean_source_prob),
+             numeric_unit, int(optical_image_enabled), stored_img, solution_image_url, clean_source, clean_source_prob,
+             clean_category, is_multipart),
         )
         pid = (await row.fetchone())[0]
 
@@ -1754,6 +2278,8 @@ async def _insert_problem_conn(
             "INSERT INTO problem_hints (problem_id, hint_number, hint_text) VALUES (?, ?, ?)",
             [(pid, i, hint) for i, hint in enumerate(clean_hints, 1)],
         )
+    if clean_parts_in:
+        await _sync_problem_parts_conn(con, pid, clean_parts_in)
     return pid
 
 
@@ -1772,7 +2298,9 @@ async def create_problem_v2(*, statement: str, subject: str, difficulty: int,
                             source: str | None = None,
                             source_problem: str | None = None,
                             sources: list[Any] | None = None,
-                            problem_id: int | None = None) -> int:
+                            problem_id: int | None = None,
+                            category: str = "theory",
+                            parts: list[dict] | None = None) -> int:
     """Create a typed problem and its related rows atomically."""
     async with _lock:
         async with _connect() as con:
@@ -1798,6 +2326,8 @@ async def create_problem_v2(*, statement: str, subject: str, difficulty: int,
                 source_problem=source_problem,
                 sources=sources,
                 problem_id=problem_id,
+                category=category,
+                parts=parts,
             )
             await con.commit()
     await sync_problems_to_files()
@@ -2010,6 +2540,7 @@ async def pick_mock_problems(
     max_difficulty: int = 10,
     count: int = 5,
     diverse_topics: bool = True,
+    category: str | None = "theory",
 ) -> list[dict]:
     """
     Pick up to `count` distinct unsolved problems sorted easiest-to-hardest for a mock set.
@@ -2020,6 +2551,9 @@ async def pick_mock_problems(
     if subject:
         where_clauses.append("p.subject = ?")
         params.append(subject.lower())
+    if category:
+        where_clauses.append("LOWER(COALESCE(p.category, 'theory')) = ?")
+        params.append(_normalize_category(category))
     base_where = " AND ".join(where_clauses)
     target_n = max(1, min(10, int(count)))
 
@@ -2070,6 +2604,7 @@ async def pick_mock_problems(
 
             picked.sort(key=lambda p: (int(p.get("difficulty") or 5), int(p["id"])))
             await _attach_sources_conn(con, picked)
+            await _attach_parts_conn(con, picked)
             return picked
 
 
@@ -2077,6 +2612,7 @@ async def list_problem_v2(*, subject: str | None = None, difficulty: int | None 
                           problem_type: str | None = None, search: str | None = None,
                           user_id: str | None = None, solved: bool | None = None,
                           source: str | None = None, source_problem: str | None = None,
+                          category: str | None = None,
                           limit: int = 5, offset: int = 0, random_order: bool = False) -> tuple[list[dict], int]:
     where, params = ["1=1"], []
     if subject:
@@ -2085,6 +2621,8 @@ async def list_problem_v2(*, subject: str | None = None, difficulty: int | None 
         where.append("CAST(p.difficulty AS INTEGER) = ?"); params.append(int(difficulty))
     if problem_type:
         where.append("p.problem_type = ?"); params.append(problem_type)
+    if category:
+        where.append("LOWER(COALESCE(p.category, 'theory')) = ?"); params.append(_normalize_category(category))
     if source and source_problem:
         where.append(
             "(EXISTS (SELECT 1 FROM problem_sources ps WHERE ps.problem_id = p.id "
@@ -2120,6 +2658,7 @@ async def list_problem_v2(*, subject: str | None = None, difficulty: int | None 
             )).fetchall()
             items = [dict(row) for row in rows]
             await _attach_sources_conn(con, items)
+            await _attach_parts_conn(con, items)
             return items, total
 
 
@@ -2264,6 +2803,39 @@ async def export_problems_to_json(filepath: Path | str | None = None) -> list[di
                         "source_problem": r["source_problem"],
                     })
 
+                part_rows = await (await con.execute(
+                    "SELECT * FROM problem_parts ORDER BY problem_id ASC, part_order ASC"
+                )).fetchall()
+                parts_map: dict[int, list[dict]] = {}
+                for r in part_rows:
+                    pr = _format_part_row(r)
+                    part_export: dict[str, Any] = {
+                        "part_order": pr["part_order"],
+                        "label": pr["part_label"],
+                        "statement": pr["statement"],
+                        "problem_type": pr["problem_type"],
+                        "final_answer": pr["final_answer"],
+                        "official_solution": pr["official_solution"],
+                        "hints": pr["hints"],
+                    }
+                    if pr["options"]:
+                        part_export["options"] = pr["options"]
+                    if pr.get("correct_option"):
+                        part_export["correct_option"] = pr["correct_option"]
+                    if pr.get("numeric_answer") is not None:
+                        part_export["numeric_answer"] = pr["numeric_answer"]
+                    if pr.get("numeric_tolerance") is not None:
+                        part_export["numeric_tolerance"] = pr["numeric_tolerance"]
+                    if pr.get("numeric_unit"):
+                        part_export["numeric_unit"] = pr["numeric_unit"]
+                    if pr.get("image_url"):
+                        part_export["image_url"] = pr["image_url"]
+                    if pr.get("solution_image_url"):
+                        part_export["solution_image_url"] = pr["solution_image_url"]
+                    if pr.get("points") is not None:
+                        part_export["points"] = pr["points"]
+                    parts_map.setdefault(int(pr["problem_id"]), []).append(part_export)
+
                 problems_data = []
                 for prow in p_rows:
                     p = dict(prow)
@@ -2277,12 +2849,15 @@ async def export_problems_to_json(filepath: Path | str | None = None) -> list[di
                         "source": p.get("source") or "Original",
                         "source_problem": p.get("source_problem"),
                     }]
+                    p_parts = parts_map.get(pid, [])
                     item = {
                         "id": pid,
                         "statement": p.get("latex_text") or "",
                         "subject": p.get("subject") or "general",
+                        "category": _normalize_category(p.get("category")),
                         "difficulty": diff_val,
-                        "problem_type": p.get("problem_type") or "subjective",
+                        "problem_type": p.get("problem_type") or ("multipart" if p_parts else "subjective"),
+                        "is_multipart": bool(p_parts or p.get("is_multipart")),
                         "final_answer": p.get("answer_latex") or "",
                         "official_solution": p.get("official_solution") or "",
                         "options": options_map.get(pid, {}),
@@ -2302,6 +2877,8 @@ async def export_problems_to_json(filepath: Path | str | None = None) -> list[di
                         "use_count": p.get("use_count", 0),
                         "solve_count": p.get("solve_count", 0),
                     }
+                    if p_parts:
+                        item["parts"] = p_parts
                     problems_data.append(item)
 
     json_content = json.dumps(problems_data, indent=2, ensure_ascii=False)
@@ -2314,7 +2891,7 @@ async def export_problems_to_json(filepath: Path | str | None = None) -> list[di
 
 async def export_problems_to_sql(filepath: Path | str | None = None, problems_data: list[dict] | None = None) -> str:
     """
-    Exports all problems, options, and hints to a human-readable SQL file containing
+    Exports all problems, options, hints, sources, and subparts to a human-readable SQL file containing
     clean INSERT statements. Reuses pre-fetched problems_data when provided.
     """
     target_path = Path(filepath) if filepath else PROBLEMS_SQL_PATH
@@ -2341,9 +2918,12 @@ async def export_problems_to_sql(filepath: Path | str | None = None, problems_da
         return f"'{s}'"
 
     for p in problems_data:
+        p_parts = p.get("parts") or []
+        is_mp = 1 if (p_parts or p.get("is_multipart")) else 0
+        cat = _normalize_category(p.get("category"))
         lines.append(
-            f"INSERT OR REPLACE INTO problems (id, latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem) VALUES ("
-            f"{p['id']}, {esc(p['statement'])}, {esc(p['final_answer'])}, {esc(p['subject'])}, {esc(p['difficulty'])}, {p['use_count']}, {p['solve_count']}, {esc(p['created_by'])}, {esc(p['created_at'])}, {esc(p['problem_type'])}, {esc(p['official_solution'])}, {esc(p['correct_option'])}, {esc(p['numeric_answer'])}, {esc(p['numeric_tolerance'])}, {esc(p['numeric_unit'])}, {1 if p['optical_image_enabled'] else 0}, {esc(p['image_url'])}, {esc(p.get('solution_image_url'))}, {esc(p.get('source'))}, {esc(p.get('source_problem'))});"
+            f"INSERT OR REPLACE INTO problems (id, latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem, category, is_multipart) VALUES ("
+            f"{p['id']}, {esc(p['statement'])}, {esc(p['final_answer'])}, {esc(p['subject'])}, {esc(p['difficulty'])}, {p['use_count']}, {p['solve_count']}, {esc(p['created_by'])}, {esc(p['created_at'])}, {esc(p['problem_type'])}, {esc(p['official_solution'])}, {esc(p['correct_option'])}, {esc(p['numeric_answer'])}, {esc(p['numeric_tolerance'])}, {esc(p['numeric_unit'])}, {1 if p['optical_image_enabled'] else 0}, {esc(p['image_url'])}, {esc(p.get('solution_image_url'))}, {esc(p.get('source'))}, {esc(p.get('source_problem'))}, {esc(cat)}, {is_mp});"
         )
 
         if p.get("options"):
@@ -2362,6 +2942,17 @@ async def export_problems_to_sql(filepath: Path | str | None = None, problems_da
             s_num = s_entry.get("source_problem")
             lines.append(
                 f"INSERT OR IGNORE INTO problem_sources (problem_id, source, source_problem) VALUES ({p['id']}, {esc(s_name)}, {esc(s_num)});"
+            )
+        for pr_idx, pr in enumerate(p_parts, 1):
+            p_opts_json = json.dumps(pr["options"], ensure_ascii=False) if pr.get("options") else None
+            p_hints_json = json.dumps(pr["hints"], ensure_ascii=False) if pr.get("hints") else None
+            lines.append(
+                "INSERT OR REPLACE INTO problem_parts (problem_id, part_order, part_label, statement, problem_type, final_answer, options_json, correct_option, numeric_answer, numeric_tolerance, numeric_unit, official_solution, hints_json, image_url, solution_image_url, points) VALUES ("
+                f"{p['id']}, {int(pr.get('part_order') or pr_idx)}, {esc(pr.get('label') or pr.get('part_label') or f'({pr_idx})')}, "
+                f"{esc(pr.get('statement') or '')}, {esc(pr.get('problem_type') or 'subjective')}, {esc(pr.get('final_answer') or '')}, "
+                f"{esc(p_opts_json)}, {esc(pr.get('correct_option'))}, {esc(pr.get('numeric_answer'))}, {esc(pr.get('numeric_tolerance'))}, "
+                f"{esc(pr.get('numeric_unit'))}, {esc(pr.get('official_solution') or '')}, {esc(p_hints_json)}, "
+                f"{esc(pr.get('image_url'))}, {esc(pr.get('solution_image_url'))}, {esc(pr.get('points'))});"
             )
         lines.append("")
 
@@ -2400,14 +2991,19 @@ async def import_problems_from_json_with_ids(filepath: Path | str | None = None)
                 statement = item.get("statement") or item.get("latex_text") or ""
                 final_answer = item.get("final_answer") or item.get("answer_latex") or ""
                 subject = str(item.get("subject", "mechanics")).lower().strip() or "mechanics"
+                category = _normalize_category(item.get("category"))
+                raw_parts = item.get("parts") if isinstance(item.get("parts"), list) else None
+                is_multipart = 1 if (raw_parts or item.get("is_multipart")) else 0
                 try:
                     diff_int = max(1, min(10, int(item.get("difficulty", 5))))
                 except (ValueError, TypeError):
                     diff_int = 5
                 difficulty = str(diff_int)
-                problem_type = str(item.get("problem_type", "subjective")).lower().strip()
-                if problem_type not in ("subjective", "mcq", "numerical"):
-                    problem_type = "subjective"
+                problem_type = str(item.get("problem_type", "multipart" if raw_parts else "subjective")).lower().strip()
+                if problem_type not in ("subjective", "mcq", "numerical", "multipart"):
+                    problem_type = "multipart" if raw_parts else "subjective"
+                if raw_parts and problem_type == "subjective":
+                    problem_type = "multipart"
                 official_solution = item.get("official_solution", "")
                 created_by = str(item.get("created_by", "bulk_import"))
                 created_at = item.get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
@@ -2437,9 +3033,9 @@ async def import_problems_from_json_with_ids(filepath: Path | str | None = None)
 
                 if use_explicit_id:
                     cur = await con.execute(
-                        "INSERT INTO problems (id, latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-                        (requested_id, statement, final_answer, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical, image_url, solution_image_url, source, source_problem)
+                        "INSERT INTO problems (id, latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem, category, is_multipart) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                        (requested_id, statement, final_answer, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical, image_url, solution_image_url, source, source_problem, category, is_multipart)
                     )
                     pid = (await cur.fetchone())[0]
                     seq_row = await (await con.execute("SELECT seq FROM sqlite_sequence WHERE name = 'problems'")).fetchone()
@@ -2449,9 +3045,9 @@ async def import_problems_from_json_with_ids(filepath: Path | str | None = None)
                         await con.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'problems'", (pid,))
                 else:
                     cur = await con.execute(
-                        "INSERT INTO problems (latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-                        (statement, final_answer, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical, image_url, solution_image_url, source, source_problem)
+                        "INSERT INTO problems (latex_text, answer_latex, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical_image_enabled, image_url, solution_image_url, source, source_problem, category, is_multipart) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                        (statement, final_answer, subject, difficulty, use_count, solve_count, created_by, created_at, problem_type, official_solution, correct_option, numeric_answer, numeric_tolerance, numeric_unit, optical, image_url, solution_image_url, source, source_problem, category, is_multipart)
                     )
                     pid = (await cur.fetchone())[0]
                 inserted_ids.append(pid)
@@ -2484,6 +3080,8 @@ async def import_problems_from_json_with_ids(filepath: Path | str | None = None)
                     )
 
                 await _sync_problem_sources_conn(con, pid, source_pairs)
+                if raw_parts:
+                    await _sync_problem_parts_conn(con, pid, raw_parts)
 
             await con.commit()
 
@@ -2641,6 +3239,7 @@ async def get_problem_by_source(source: str, source_problem: str) -> dict | None
                 return None
             result = dict(row)
             await _attach_sources_conn(con, [result])
+            await _attach_parts_conn(con, [result])
             return result
 
 
@@ -2738,6 +3337,7 @@ async def get_latest_curated_problem(curate_type: str = "daily") -> dict | None:
                 return None
             result = dict(row)
             await _attach_sources_conn(db, [result])
+            await _attach_parts_conn(db, [result])
             return result
 
 
@@ -2762,6 +3362,8 @@ async def publish_new_daily_problem(
     source: str | None = None,
     source_problem: str | None = None,
     sources: list[Any] | None = None,
+    category: str = "theory",
+    parts: list[dict] | None = None,
 ) -> tuple[int, int]:
     """
     Atomically create a brand-new problem (rejecting duplicate statements/sources)
@@ -2807,6 +3409,8 @@ async def publish_new_daily_problem(
                 source_problem=source_problem,
                 sources=sources,
                 problem_id=None,
+                category=category,
+                parts=parts,
             )
 
             seq_row = await (await con.execute(
@@ -2860,6 +3464,7 @@ async def get_curated_problem(curate_type: str, sequence_id: int) -> dict | None
                 return None
             result = dict(row)
             await _attach_sources_conn(db, [result])
+            await _attach_parts_conn(db, [result])
             return result
 
 
@@ -3109,8 +3714,14 @@ async def create_pending_problem(
     source_problem: str | None = None,
     sources: list[Any] | None = None,
     custom_problem_id: int | None = None,
+    category: str = "theory",
+    parts: list[dict] | None = None,
 ) -> int:
     """Queue a newly proposed problem into pending_problems for verifier approval."""
+    clean_category = _normalize_category(category)
+    clean_parts = _normalize_parts_list(parts) if parts else None
+    if clean_parts and problem_type == "subjective":
+        problem_type = "multipart"
     clean_pairs = _normalize_sources_list(sources=sources, source=source, source_problem=source_problem)
     primary_source, primary_num = clean_pairs[0]
     final_answer, correct_option, clean_hints, clean_source, clean_source_prob = _validate_and_prepare_problem(
@@ -3125,11 +3736,13 @@ async def create_pending_problem(
         source=primary_source,
         source_problem=primary_num,
         problem_id=custom_problem_id,
+        parts=clean_parts,
     )
     stored_img = image_url if (optical_image_enabled or image_url) else None
     opts_json = json.dumps([o.strip() for o in options]) if options else None
     hints_json = json.dumps(clean_hints) if clean_hints else None
     sources_json = json.dumps([{"source": s_name, "source_problem": s_num} for s_name, s_num in clean_pairs])
+    parts_json = json.dumps(clean_parts, ensure_ascii=False) if clean_parts else None
 
     async with _lock:
         async with _connect() as con:
@@ -3152,8 +3765,8 @@ async def create_pending_problem(
                 """INSERT INTO pending_problems (
                        custom_problem_id, latex_text, answer_latex, official_solution, subject, difficulty,
                        problem_type, options_json, correct_option, numeric_answer, numeric_tolerance, numeric_unit,
-                       hints_json, optical_image_enabled, image_url, solution_image_url, source, source_problem, sources_json, created_by
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
+                       hints_json, optical_image_enabled, image_url, solution_image_url, source, source_problem, sources_json, created_by, category, parts_json
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
                 (
                     int(custom_problem_id) if custom_problem_id is not None else None,
                     statement,
@@ -3175,6 +3788,8 @@ async def create_pending_problem(
                     clean_source_prob,
                     sources_json,
                     str(created_by),
+                    clean_category,
+                    parts_json,
                 ),
             )
             pend_id = (await row.fetchone())[0]
@@ -3257,6 +3872,7 @@ async def approve_pending_problem(pending_id: int, reviewer_id: str) -> tuple[di
             options = json.loads(pend["options_json"]) if pend.get("options_json") else None
             hints = json.loads(pend["hints_json"]) if pend.get("hints_json") else []
             sources = json.loads(pend["sources_json"]) if pend.get("sources_json") else None
+            parts = json.loads(pend["parts_json"]) if pend.get("parts_json") else None
             live_pid = await _insert_problem_conn(
                 con,
                 statement=pend["latex_text"],
@@ -3279,6 +3895,8 @@ async def approve_pending_problem(pending_id: int, reviewer_id: str) -> tuple[di
                 source_problem=pend.get("source_problem"),
                 sources=sources,
                 problem_id=pend.get("custom_problem_id"),
+                category=pend.get("category") or "theory",
+                parts=parts,
             )
             await con.execute(
                 "UPDATE pending_problems SET status = 'verified', reviewed_by = ?, reviewed_at = ?, verified_problem_id = ? WHERE id = ?",

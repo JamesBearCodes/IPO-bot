@@ -25,6 +25,7 @@ from utils import (
     problem_embed, human_duration, is_correct_problem_answer,
     parse_mcq_answers, resolve_local_image, extract_numeric_value,
     parse_sources_input, format_sources, sanitize_image_ref,
+    is_correct_part_answer, is_proof_part, part_embed,
 )
 
 # ── Topic Mappings and Aliases ───────────────────────────────────────────────
@@ -913,12 +914,12 @@ class AddMCQModal(discord.ui.Modal, title="Add MCQ Problem"):
 
     async def on_submit(self, interaction: discord.Interaction):
         opts = [o.strip() for o in self.options_text.value.split("|")]
-        if len(opts) != 4 or any(not o for o in opts):
-            return await interaction.response.send_message("Please provide exactly 4 non-empty options separated by |.", ephemeral=True)
+        if len(opts) not in (4, 5) or any(not o for o in opts):
+            return await interaction.response.send_message("Please provide 4 or 5 non-empty options separated by |.", ephemeral=True)
 
         parsed_opts = parse_mcq_answers(self.correct_option.value)
-        if not parsed_opts or any(opt not in ["A", "B", "C", "D"] for opt in parsed_opts):
-            return await interaction.response.send_message("Correct option(s) must be letters from A, B, C, D.", ephemeral=True)
+        if not parsed_opts or any(opt not in ["A", "B", "C", "D", "E"] for opt in parsed_opts):
+            return await interaction.response.send_message("Correct option(s) must be letters from A, B, C, D, E.", ephemeral=True)
         correct = ", ".join(parsed_opts)
 
         meta = [m.strip() for m in self.metadata.value.split("|")]
@@ -1586,16 +1587,17 @@ class ProblemView(discord.ui.View):
         subj = problem.get("subject")
         uid = str(interaction.user.id)
         cur_id = int(problem["id"])
+        cat = (problem.get("category") or "theory").lower()
         nxt = await db.pick_unsolved_or_random_problem(
-            user_id=uid, subject=subj, min_difficulty=max(1, diff - 1), max_difficulty=min(10, diff + 1), exclude_id=cur_id
+            user_id=uid, subject=subj, min_difficulty=max(1, diff - 1), max_difficulty=min(10, diff + 1), exclude_id=cur_id, category=cat
         )
         if not nxt and subj:
             nxt = await db.pick_unsolved_or_random_problem(
-                user_id=uid, subject=subj, min_difficulty=1, max_difficulty=10, exclude_id=cur_id
+                user_id=uid, subject=subj, min_difficulty=1, max_difficulty=10, exclude_id=cur_id, category=cat
             )
         if not nxt:
             nxt = await db.pick_unsolved_or_random_problem(
-                user_id=uid, subject=None, min_difficulty=1, max_difficulty=10, exclude_id=cur_id
+                user_id=uid, subject=None, min_difficulty=1, max_difficulty=10, exclude_id=cur_id, category=cat
             )
         if not nxt:
             return await interaction.response.send_message("No other problems are available right now.", ephemeral=True)
@@ -1686,6 +1688,516 @@ class SimplePaginatorView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
+# ── Multi-Part Problem Interactive Views ─────────────────────────────────────
+
+class PartSelfCheckView(discord.ui.View):
+    """Ephemeral self-check prompt for subjective subparts that did not auto-match."""
+
+    def __init__(self, problem_id: int, part: dict, user_id: str, submitted_answer: str):
+        super().__init__(timeout=180)
+        self.problem_id = int(problem_id)
+        self.part = part
+        self.part_id = int(part["id"])
+        self.user_id = str(user_id)
+        self.submitted_answer = submitted_answer
+        self.message: discord.Message | None = None
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if str(interaction.user.id) != self.user_id:
+            await interaction.response.send_message("Only the person who submitted this answer can use these buttons.", ephemeral=True)
+            return False
+        return True
+
+    def _disable_all(self):
+        for child in self.children:
+            child.disabled = True
+
+    async def on_timeout(self):
+        self._disable_all()
+        if self.message:
+            try:
+                await self.message.edit(view=self)
+            except Exception:
+                pass
+
+    async def _finalize(self, interaction: discord.Interaction, is_correct: bool):
+        lbl = self.part.get("label") or self.part.get("part_label") or f"#{self.part.get('part_order', 1)}"
+        key = (self.user_id, self.problem_id)
+        lock = _problem_submit_locks.setdefault(key, asyncio.Lock())
+        all_solved = False
+        async with lock:
+            if await db.has_user_viewed_part_solution(self.user_id, self.part_id):
+                self._disable_all()
+                return await interaction.response.edit_message(
+                    content=f"You have already viewed the solution for Part {lbl}. Submissions are locked.",
+                    view=self,
+                )
+            if await db.has_user_solved_part(self.user_id, self.part_id):
+                self._disable_all()
+                return await interaction.response.edit_message(
+                    content=f"You have already solved Part {lbl}.",
+                    view=self,
+                )
+            hints_used = await db.get_part_hint_view_count(self.user_id, self.part_id)
+            _att_id, all_solved = await db.record_part_attempt(
+                self.user_id, self.problem_id, self.part_id, self.submitted_answer, is_correct, hints_used
+            )
+        if not lock.locked():
+            _problem_submit_locks.pop(key, None)
+
+        self._disable_all()
+        if is_correct:
+            extra = (
+                f"\nAll graded subparts of **Problem #{self.problem_id}** are now solved! You can rate it with `!rate {self.problem_id} <1-10>`."
+                if all_solved
+                else ""
+            )
+            await interaction.response.edit_message(
+                content=f"Recorded **Problem #{self.problem_id} — Part {lbl}** as **solved** (self-checked).{extra}",
+                view=self,
+            )
+        else:
+            await interaction.response.edit_message(
+                content=f"Recorded an attempt for **Problem #{self.problem_id} — Part {lbl}**. Try again whenever ready.",
+                view=self,
+            )
+
+    @discord.ui.button(label="I Got It Right", style=discord.ButtonStyle.success)
+    async def btn_right(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._finalize(interaction, True)
+
+    @discord.ui.button(label="I Missed It", style=discord.ButtonStyle.danger)
+    async def btn_missed(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._finalize(interaction, False)
+
+
+class PartAnswerModal(discord.ui.Modal, title="Submit Subpart Answer"):
+    answer_text = discord.ui.TextInput(
+        label="Your Answer for this Part",
+        style=discord.TextStyle.short,
+        required=True,
+    )
+
+    def __init__(self, problem: dict, part: dict):
+        lbl = str(part.get("label") or part.get("part_label") or f"#{part.get('part_order', 1)}")
+        short_title = f"Submit Answer — Part {lbl}"[:45]
+        super().__init__(title=short_title)
+        self.problem = problem
+        self.part = part
+
+    async def on_submit(self, interaction: discord.Interaction):
+        pid = int(self.problem["id"])
+        part_id = int(self.part["id"])
+        lbl = self.part.get("label") or self.part.get("part_label") or f"#{self.part.get('part_order', 1)}"
+        uid = str(interaction.user.id)
+        submitted = self.answer_text.value
+        ptype = (self.part.get("problem_type") or "subjective").lower()
+        expected_raw = (self.part.get("final_answer") or self.part.get("answer_latex") or "").strip()
+        is_strict_auto = (
+            ptype == "mcq"
+            or bool(self.part.get("correct_option"))
+            or (ptype == "numerical" and self.part.get("numeric_answer") is not None)
+        )
+        is_subjective_self_check = (not is_strict_auto) and bool(expected_raw)
+
+        key = (uid, pid)
+        lock = _problem_submit_locks.setdefault(key, asyncio.Lock())
+        all_solved = False
+        async with lock:
+            if await db.has_user_viewed_part_solution(uid, part_id):
+                return await interaction.response.send_message(
+                    f"You have already viewed the solution for Part {lbl}. Submissions are locked.",
+                    ephemeral=True,
+                )
+            if await db.has_user_solved_part(uid, part_id):
+                return await interaction.response.send_message(
+                    f"You have already solved Part {lbl}.",
+                    ephemeral=True,
+                )
+            hints_used = await db.get_part_hint_view_count(uid, part_id)
+            correct = is_correct_part_answer(self.part, submitted)
+            if correct or not is_subjective_self_check:
+                _att_id, all_solved = await db.record_part_attempt(uid, pid, part_id, submitted, correct, hints_used)
+        if not lock.locked():
+            _problem_submit_locks.pop(key, None)
+
+        if correct:
+            bonus = f" **All graded parts of Problem #{pid} solved!**" if all_solved else ""
+            await interaction.response.send_message(
+                f"Correct on **Problem #{pid} — Part {lbl}**. Well done, {interaction.user.mention}.{bonus}",
+                ephemeral=False,
+            )
+        elif is_subjective_self_check:
+            view = PartSelfCheckView(pid, self.part, uid, submitted)
+            safe_sub = submitted.replace("||", "")
+            safe_exp = expected_raw.replace("||", "")
+            await interaction.response.send_message(
+                f"Your answer for **Part {lbl}** did not match automatically.\n"
+                f"**Your answer:** `{safe_sub}`\n"
+                f"**Official answer (click to reveal):** ||{safe_exp}||\n\n"
+                f"Is your expression/answer mathematically equivalent?",
+                view=view,
+                ephemeral=True,
+            )
+            try:
+                view.message = await interaction.original_response()
+            except Exception:
+                pass
+        else:
+            await interaction.response.send_message(f"Incorrect answer for **Part {lbl}**. Try again.", ephemeral=True)
+
+
+async def _send_part_card(interaction: discord.Interaction, problem: dict, part_index: int, user_id: str | None = None):
+    """Send or reply with a subpart's rendered LaTeX PNG, optional diagram, and metadata embed."""
+    parts = problem.get("parts") or []
+    if not parts:
+        return
+    part_index = max(0, min(len(parts) - 1, part_index))
+    part = parts[part_index]
+    lbl = part.get("label") or part.get("part_label") or f"({part_index + 1})"
+    statuses = await db.get_user_part_statuses(user_id, int(problem["id"])) if user_id else {}
+    status_info = statuses.get(int(part["id"]), {})
+
+    embed = part_embed(problem, part, part_index, len(parts), status_info=status_info)
+    view = MultiPartProblemView(problem, part_index=part_index, user_statuses=statuses)
+
+    render_text = part.get("statement") or ""
+    if (part.get("problem_type") or "").lower() == "mcq" and part.get("options"):
+        opts = part["options"]
+        if isinstance(opts, dict):
+            render_text += "\n\n" + "\n".join(f"({k}) {v}" for k, v in opts.items())
+
+    files: list[discord.File] = []
+    if render_text:
+        try:
+            buf = await asyncio.to_thread(
+                render_latex_to_bytesio,
+                render_text,
+                heading=f"Problem #{problem['id']} — Part {lbl}",
+            )
+            files.append(discord.File(fp=buf, filename=f"part_{problem['id']}_{part_index + 1}.png"))
+        except Exception:
+            pass
+
+    local_img = resolve_local_image(part.get("image_url"))
+    if local_img:
+        files.append(discord.File(str(local_img), filename=local_img.name))
+
+    if files:
+        await interaction.followup.send(embed=embed, files=files, view=view)
+    else:
+        await interaction.followup.send(embed=embed, view=view)
+
+
+class MultiPartProblemView(discord.ui.View):
+    """Interactive view for structured multi-part problems with subpart navigation and per-part Hint/Submit/Solution."""
+
+    def __init__(self, problem: dict, part_index: int | None = None, user_statuses: dict[int, dict] | None = None):
+        super().__init__(timeout=600)
+        self.problem = problem
+        self.problem_id = int(problem["id"])
+        self.parts: list[dict] = list(problem.get("parts") or [])
+        self.part_index: int | None = part_index  # None = overview
+        self.user_statuses = user_statuses or {}
+        self._build_controls()
+
+    def _build_controls(self):
+        self.clear_items()
+        # Row 0: subpart dropdown (up to 25 options supported by Discord)
+        if self.parts:
+            start = 0
+            if self.part_index is not None and len(self.parts) > 25:
+                start = max(0, min(len(self.parts) - 25, self.part_index - 12))
+            window = self.parts[start:start + 25]
+            options = []
+            for offset, pt in enumerate(window):
+                idx = start + offset
+                lbl = str(pt.get("label") or pt.get("part_label") or f"({idx + 1})")
+                pt_type = (pt.get("problem_type") or "subjective").title()
+                if is_proof_part(pt):
+                    pt_type = "Proof"
+                pts = pt.get("points")
+                pts_txt = f" ({pts:g} pts)" if pts is not None else ""
+                st = self.user_statuses.get(int(pt["id"]), {})
+                mark = "[✓] " if st.get("solved") else ("[•] " if st.get("attempted") else "")
+                options.append(
+                    discord.SelectOption(
+                        label=f"{mark}Part {lbl}"[:100],
+                        value=str(idx),
+                        description=f"{pt_type}{pts_txt}"[:100],
+                        default=(self.part_index == idx),
+                    )
+                )
+            select = discord.ui.Select(
+                placeholder="Choose a subpart to solve...",
+                min_values=1,
+                max_values=1,
+                options=options,
+                row=0,
+            )
+            select.callback = self._on_select_part
+            self.add_item(select)
+
+        # Row 1: Navigation + Per-part actions
+        prev_btn = discord.ui.Button(
+            label="Prev Part",
+            style=discord.ButtonStyle.secondary,
+            disabled=(not self.parts or self.part_index is None or self.part_index <= 0),
+            row=1,
+        )
+        prev_btn.callback = self._on_prev
+        self.add_item(prev_btn)
+
+        next_btn = discord.ui.Button(
+            label="Next Part",
+            style=discord.ButtonStyle.secondary,
+            disabled=(not self.parts or (self.part_index is not None and self.part_index >= len(self.parts) - 1)),
+            row=1,
+        )
+        next_btn.callback = self._on_next
+        self.add_item(next_btn)
+
+        hint_btn = discord.ui.Button(
+            label="Part Hint" if self.part_index is not None else "Hint",
+            style=discord.ButtonStyle.secondary,
+            disabled=(self.part_index is None and not (self.problem.get("hints"))),
+            row=1,
+        )
+        hint_btn.callback = self._on_hint
+        self.add_item(hint_btn)
+
+        submit_btn = discord.ui.Button(
+            label="Submit Part",
+            style=discord.ButtonStyle.primary,
+            disabled=(self.part_index is None),
+            row=1,
+        )
+        submit_btn.callback = self._on_submit
+        self.add_item(submit_btn)
+
+        sol_btn = discord.ui.Button(
+            label="Part Solution" if self.part_index is not None else "Full Solution",
+            style=discord.ButtonStyle.success,
+            row=1,
+        )
+        sol_btn.callback = self._on_solution
+        self.add_item(sol_btn)
+
+        # Row 2: Overview + standard tracking actions
+        overview_btn = discord.ui.Button(
+            label="Overview",
+            style=discord.ButtonStyle.secondary,
+            disabled=(self.part_index is None),
+            row=2,
+        )
+        overview_btn.callback = self._on_overview
+        self.add_item(overview_btn)
+
+        bm_btn = discord.ui.Button(label="Bookmark", style=discord.ButtonStyle.secondary, row=2)
+        bm_btn.callback = self._on_bookmark
+        self.add_item(bm_btn)
+
+        solved_btn = discord.ui.Button(label="Mark Solved", style=discord.ButtonStyle.success, row=2)
+        solved_btn.callback = self._on_mark_solved
+        self.add_item(solved_btn)
+
+        todo_btn = discord.ui.Button(label="To-Do", style=discord.ButtonStyle.secondary, row=2)
+        todo_btn.callback = self._on_todo
+        self.add_item(todo_btn)
+
+        rate_btn = discord.ui.Button(label="Rate", style=discord.ButtonStyle.secondary, row=2)
+        rate_btn.callback = self._on_rate
+        self.add_item(rate_btn)
+
+    async def _refresh_problem(self) -> dict | None:
+        fresh = await db.get_problem(self.problem_id)
+        if fresh:
+            self.problem = fresh
+            self.parts = list(fresh.get("parts") or [])
+        return fresh
+
+    async def _on_select_part(self, interaction: discord.Interaction):
+        idx = int(interaction.data["values"][0])
+        await interaction.response.defer(ephemeral=False)
+        problem = await self._refresh_problem()
+        if not problem:
+            return await interaction.followup.send("Problem not found.", ephemeral=True)
+        await _send_part_card(interaction, problem, idx, user_id=str(interaction.user.id))
+
+    async def _on_prev(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=False)
+        problem = await self._refresh_problem()
+        if not problem or not self.parts:
+            return await interaction.followup.send("No subparts found.", ephemeral=True)
+        new_idx = 0 if self.part_index is None else max(0, self.part_index - 1)
+        await _send_part_card(interaction, problem, new_idx, user_id=str(interaction.user.id))
+
+    async def _on_next(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=False)
+        problem = await self._refresh_problem()
+        if not problem or not self.parts:
+            return await interaction.followup.send("No subparts found.", ephemeral=True)
+        new_idx = 0 if self.part_index is None else min(len(self.parts) - 1, self.part_index + 1)
+        await _send_part_card(interaction, problem, new_idx, user_id=str(interaction.user.id))
+
+    async def _on_overview(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=False)
+        problem = await self._refresh_problem()
+        if not problem:
+            return await interaction.followup.send("Problem not found.", ephemeral=True)
+        await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)
+
+    async def _on_hint(self, interaction: discord.Interaction):
+        problem = await self._refresh_problem()
+        if not problem:
+            return await interaction.response.send_message("Problem not found.", ephemeral=True)
+        if self.part_index is None or self.part_index >= len(self.parts):
+            return await interaction.response.send_message("Select a subpart first to view its hints.", ephemeral=True)
+        part = self.parts[self.part_index]
+        hints = part.get("hints") or []
+        if not hints:
+            return await interaction.response.send_message("No hints available for this subpart.", ephemeral=True)
+        part_id = int(part["id"])
+        uid = str(interaction.user.id)
+        used = await db.get_part_hint_view_count(uid, part_id)
+        if used >= len(hints):
+            return await interaction.response.send_message("No further hints available for this subpart.", ephemeral=True)
+        next_hint = used + 1
+        await db.record_part_hint_view(uid, self.problem_id, part_id, next_hint)
+        await interaction.response.defer(ephemeral=False)
+        hint_text = hints[next_hint - 1]
+        lbl = part.get("label") or part.get("part_label") or f"({self.part_index + 1})"
+        try:
+            buf = await asyncio.to_thread(render_latex_to_bytesio, hint_text, heading=f"Hint #{next_hint} — Part {lbl}")
+            await interaction.followup.send(
+                f"Hint {next_hint} for Problem #{self.problem_id} Part {lbl} (click to reveal):",
+                file=discord.File(fp=buf, filename="hint.png", spoiler=True),
+            )
+        except Exception:
+            await interaction.followup.send(f"Hint {next_hint} for Problem #{self.problem_id} Part {lbl}:\n||{hint_text}||")
+
+    async def _on_submit(self, interaction: discord.Interaction):
+        problem = await self._refresh_problem()
+        if not problem or self.part_index is None or self.part_index >= len(self.parts):
+            return await interaction.response.send_message("Select a subpart first before submitting an answer.", ephemeral=True)
+        part = self.parts[self.part_index]
+        if is_proof_part(part):
+            lbl = part.get("label") or part.get("part_label") or f"({self.part_index + 1})"
+            return await interaction.response.send_message(
+                f"Part {lbl} is a proof/derivation subpart with no auto-graded final answer. Click **Part Solution** to compare your derivation.",
+                ephemeral=True,
+            )
+        await interaction.response.send_modal(PartAnswerModal(problem, part))
+
+    async def _on_solution(self, interaction: discord.Interaction):
+        problem = await self._refresh_problem()
+        if not problem:
+            return await interaction.response.send_message("Problem not found.", ephemeral=True)
+        uid = str(interaction.user.id)
+
+        if self.part_index is not None and self.part_index < len(self.parts):
+            part = self.parts[self.part_index]
+            part_id = int(part["id"])
+            lbl = part.get("label") or part.get("part_label") or f"({self.part_index + 1})"
+            hints = part.get("hints") or []
+            used = await db.get_part_hint_view_count(uid, part_id)
+            solved = await db.has_user_solved_part(uid, part_id)
+            if not is_proof_part(part) and not solved and hints and used < len(hints):
+                return await interaction.response.send_message(
+                    f"Solution for Part {lbl} unlocks after solving it or viewing all hints ({used}/{len(hints)} viewed).",
+                    ephemeral=True,
+                )
+            await db.record_part_solution_view(uid, self.problem_id, part_id)
+            await interaction.response.defer(ephemeral=False)
+            sol_img = part.get("solution_image_url")
+            sol = part.get("official_solution") or part.get("final_answer") or "No official solution added for this subpart."
+            files: list[discord.File] = []
+            if sol and sol != "No official solution added for this subpart.":
+                try:
+                    buf = await asyncio.to_thread(render_latex_to_bytesio, sol, heading=f"Solution — Part {lbl}")
+                    files.append(discord.File(fp=buf, filename="part_solution.png", spoiler=True))
+                except Exception:
+                    pass
+            if sol_img:
+                local_sol = resolve_local_image(sol_img)
+                if local_sol:
+                    files.append(discord.File(str(local_sol), filename=local_sol.name, spoiler=True))
+            if files:
+                await interaction.followup.send(
+                    f"Official Solution — Problem #{self.problem_id} Part {lbl} (click to reveal):",
+                    files=files,
+                )
+            else:
+                await interaction.followup.send(f"Official Solution — Problem #{self.problem_id} Part {lbl}:\n||{sol}||")
+            return
+
+        # Overview full solution
+        solved = await db.has_user_solved_problem(uid, self.problem_id)
+        if not solved and self.parts:
+            return await interaction.response.send_message(
+                "Select an individual subpart to view its solution after hints, or click **Mark Solved** to unlock the full problem solution.",
+                ephemeral=True,
+            )
+        await db.record_problem_solution_view(uid, self.problem_id)
+        await interaction.response.defer(ephemeral=False)
+        sol_img = problem.get("solution_image_url")
+        sol = problem.get("official_solution") or ""
+        if not sol and self.parts:
+            sol = "\n\n".join(
+                f"Part {pt.get('label', idx)}: {pt.get('official_solution') or pt.get('final_answer') or ''}"
+                for idx, pt in enumerate(self.parts, 1)
+            )
+        if not sol:
+            sol = "No official solution added."
+        files = []
+        try:
+            buf = await asyncio.to_thread(render_latex_to_bytesio, sol, heading=f"Official Solution — Problem #{self.problem_id}")
+            files.append(discord.File(fp=buf, filename="solution.png", spoiler=True))
+        except Exception:
+            pass
+        if sol_img:
+            local_sol = resolve_local_image(sol_img)
+            if local_sol:
+                files.append(discord.File(str(local_sol), filename=local_sol.name, spoiler=True))
+        if files:
+            await interaction.followup.send(
+                f"Official Solution — Problem #{self.problem_id} (click to reveal):",
+                files=files,
+            )
+        else:
+            await interaction.followup.send(f"Official Solution — Problem #{self.problem_id}:\n||{sol}||")
+
+    async def _on_bookmark(self, interaction: discord.Interaction):
+        added = await db.toggle_problem_bookmark(str(interaction.user.id), self.problem_id)
+        msg = (
+            f"Saved Problem #{self.problem_id} to your bookmarks. Use `/bookmarks` or `!bookmarks` to view."
+            if added else f"Removed Problem #{self.problem_id} from your bookmarks."
+        )
+        await interaction.response.send_message(msg, ephemeral=True)
+
+    async def _on_mark_solved(self, interaction: discord.Interaction):
+        await db.set_problem_mark(str(interaction.user.id), self.problem_id, "solved")
+        await interaction.response.send_message(
+            f"Marked Problem #{self.problem_id} as **Solved**. It will be excluded from `!search` and unlocked for `!rate {self.problem_id} <1-10>`.",
+            ephemeral=True,
+        )
+
+    async def _on_todo(self, interaction: discord.Interaction):
+        await db.set_problem_mark(str(interaction.user.id), self.problem_id, "todo")
+        await interaction.response.send_message(
+            f"Added Problem #{self.problem_id} to your To-Do list. View with `/mylist` or `!mylist todo`.",
+            ephemeral=True,
+        )
+
+    async def _on_rate(self, interaction: discord.Interaction):
+        if not await db.has_user_solved_problem(str(interaction.user.id), self.problem_id):
+            return await interaction.response.send_message(
+                "Solve this problem (or click **Mark Solved**) before rating it.",
+                ephemeral=True,
+            )
+        await interaction.response.send_modal(RateProblemModal(self.problem_id))
+
+
 # ── Presentation Helpers ─────────────────────────────────────────────────────
 
 async def inject_mcq_options(problem: dict, embed: discord.Embed) -> None:
@@ -1710,15 +2222,23 @@ async def send_problem_presentation(send_target, problem: dict, followup_target=
     attempt_stats = await db.get_problem_attempt_stats(problem["id"])
     rating_stats = await db.get_problem_rating_stats(problem["id"])
     stats = {**attempt_stats, **rating_stats}
+    parts = problem.get("parts")
+    if parts is None and problem.get("is_multipart"):
+        parts = await db.get_problem_parts(int(problem["id"]))
+        problem = {**problem, "parts": parts}
+    is_mp = bool(problem.get("is_multipart") or parts)
+
     embed = problem_embed(problem, stats=stats)
-    view = ProblemView(problem)
-    await inject_mcq_options(problem, embed)
+    view: discord.ui.View = MultiPartProblemView(problem) if is_mp else ProblemView(problem)
+    if not is_mp:
+        await inject_mcq_options(problem, embed)
 
     prob_text = await build_rendered_problem_text(problem)
     target = followup_target or send_target
     if prob_text and not prob_text.startswith("[Image-based problem"):
+        heading_prefix = "Experimental Problem" if (problem.get("category") or "theory").lower() == "experimental" else "Problem"
         try:
-            buf = await asyncio.to_thread(render_latex_to_bytesio, prob_text, heading=f"Problem #{problem['id']}")
+            buf = await asyncio.to_thread(render_latex_to_bytesio, prob_text, heading=f"{heading_prefix} #{problem['id']}")
             await target.send(file=discord.File(fp=buf, filename="problem.png"))
         except Exception:
             await target.send(prob_text)
@@ -1896,6 +2416,7 @@ class ProblemCog(commands.Cog, name="Problems"):
             min_rating=min_rating,
             min_ratings_count=min_ratings,
             user_id=str(interaction.user.id),
+            category="theory",
         )
 
         if not problem:
@@ -2194,12 +2715,13 @@ class ProblemCog(commands.Cog, name="Problems"):
             min_rating=min_rating,
             min_ratings_count=min_ratings_count,
             user_id=str(ctx.author.id),
+            category="theory",
         )
 
         if not problem:
             topic_str = f" in topic `{topic}`" if topic else ""
             return await ctx.send(
-                f"No problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit} "
+                f"No theory problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit} "
                 f"and rating >= {min_rating}/10 (min {min_ratings_count} ratings). "
                 "Try lowering the rating filter or running `!problems` to browse."
             )
@@ -2230,9 +2752,9 @@ class ProblemCog(commands.Cog, name="Problems"):
 
     @commands.command(name="search")
     async def cmd_search(self, ctx, *args: str):
-        """Find a random unsolved problem by difficulty range and topic. Usage: !search [lower] [upper] [topic]"""
+        """Find a random unsolved theory problem by difficulty range and topic. Usage: !search [lower] [upper] [topic]"""
         if len(args) == 1 and args[0].lower() in ("help", "?", "topics"):
-            return await ctx.send(f"Usage: `{ctx.prefix}search [min_diff] [max_diff] [topic]`\n{valid_topics_help_text()}")
+            return await ctx.send(f"Usage: `{ctx.prefix}search [min_diff] [max_diff] [topic]` (theory problems only; use `!experiment` for experimental)\n{valid_topics_help_text()}")
         try:
             lower_limit, upper_limit, topic = parse_problem_args(*args)
         except ValueError as exc:
@@ -2243,13 +2765,41 @@ class ProblemCog(commands.Cog, name="Problems"):
             subject=topic,
             min_difficulty=lower_limit,
             max_difficulty=upper_limit,
+            category="theory",
         )
 
         if not problem:
             topic_str = f" in topic `{topic}`" if topic else ""
             return await ctx.send(
-                f"No problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit}. "
-                "Try widening the range or run `!problems` to browse."
+                f"No theory problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit}. "
+                "Try widening the range, run `!problems` to browse, or use `!experiment` for experimental problems."
+            )
+
+        await send_problem_presentation(ctx, problem)
+
+    @commands.command(name="experiment", aliases=["experimental", "exp"])
+    async def cmd_experiment(self, ctx, *args: str):
+        """Find a random unsolved experimental problem by difficulty range and topic. Usage: !experiment [lower] [upper] [topic]"""
+        if len(args) == 1 and args[0].lower() in ("help", "?", "topics"):
+            return await ctx.send(f"Usage: `{ctx.prefix}experiment [min_diff] [max_diff] [topic]` (experimental problems only)\n{valid_topics_help_text()}")
+        try:
+            lower_limit, upper_limit, topic = parse_problem_args(*args)
+        except ValueError as exc:
+            return await ctx.send(str(exc))
+
+        problem = await db.pick_unsolved_or_random_problem(
+            user_id=str(ctx.author.id),
+            subject=topic,
+            min_difficulty=lower_limit,
+            max_difficulty=upper_limit,
+            category="experimental",
+        )
+
+        if not problem:
+            topic_str = f" in topic `{topic}`" if topic else ""
+            return await ctx.send(
+                f"No experimental problems found{topic_str} with difficulty D{lower_limit}-D{upper_limit}. "
+                "Try widening the range or run `/problems category:experimental` to browse."
             )
 
         await send_problem_presentation(ctx, problem)
@@ -2268,12 +2818,12 @@ class ProblemCog(commands.Cog, name="Problems"):
         await interaction.response.defer()
         await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)
 
-    @app_commands.command(name="search", description="Find a random unsolved problem by difficulty range and topic")
+    @app_commands.command(name="search", description="Find a random unsolved theory problem by difficulty range and topic")
     @app_commands.describe(
         lower_limit="Minimum difficulty (D1-D10 / 1-10)",
         upper_limit="Maximum difficulty (D1-D10 / 1-10)",
         topic="Topic",
-        problem_type="Optional problem type",
+        problem_type="Optional problem type (subjective, mcq, numerical, multipart)",
     )
     @app_commands.choices(topic=TOPIC_CHOICES)
     async def slash_search(self, interaction: discord.Interaction, topic: str = None, lower_limit: int = 1, upper_limit: int = 10, problem_type: str = None):
@@ -2288,8 +2838,8 @@ class ProblemCog(commands.Cog, name="Problems"):
             lower_limit, upper_limit = upper_limit, lower_limit
         if problem_type:
             problem_type = problem_type.lower().strip()
-            if problem_type not in ("subjective", "mcq", "numerical"):
-                return await interaction.response.send_message("Problem type must be `subjective`, `mcq`, or `numerical`.", ephemeral=True)
+            if problem_type not in ("subjective", "mcq", "numerical", "multipart"):
+                return await interaction.response.send_message("Problem type must be `subjective`, `mcq`, `numerical`, or `multipart`.", ephemeral=True)
 
         problem = await db.pick_unsolved_or_random_problem(
             user_id=str(interaction.user.id),
@@ -2297,16 +2847,55 @@ class ProblemCog(commands.Cog, name="Problems"):
             min_difficulty=lower_limit,
             max_difficulty=upper_limit,
             problem_type=problem_type,
+            category="theory",
         )
 
         if not problem:
-            return await interaction.response.send_message("No problems found matching your criteria. Try expanding the difficulty range.", ephemeral=True)
+            return await interaction.response.send_message("No theory problems found matching your criteria. Try expanding the difficulty range or use `/experiment`.", ephemeral=True)
+        await interaction.response.defer()
+        await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)
+
+    @app_commands.command(name="experiment", description="Find a random unsolved experimental problem by difficulty range and topic")
+    @app_commands.describe(
+        lower_limit="Minimum difficulty (D1-D10 / 1-10)",
+        upper_limit="Maximum difficulty (D1-D10 / 1-10)",
+        topic="Topic",
+        problem_type="Optional problem type (subjective, mcq, numerical, multipart)",
+    )
+    @app_commands.choices(topic=TOPIC_CHOICES)
+    async def slash_experiment(self, interaction: discord.Interaction, topic: str = None, lower_limit: int = 1, upper_limit: int = 10, problem_type: str = None):
+        if topic:
+            resolved = resolve_topic(topic)
+            if not resolved:
+                return await interaction.response.send_message(f"Unknown topic `{topic}`.\n{valid_topics_help_text()}", ephemeral=True)
+            topic = resolved
+        if not (1 <= lower_limit <= 10 and 1 <= upper_limit <= 10):
+            return await interaction.response.send_message("Difficulty bounds must be between D1 and D10 (1 to 10).", ephemeral=True)
+        if lower_limit > upper_limit:
+            lower_limit, upper_limit = upper_limit, lower_limit
+        if problem_type:
+            problem_type = problem_type.lower().strip()
+            if problem_type not in ("subjective", "mcq", "numerical", "multipart"):
+                return await interaction.response.send_message("Problem type must be `subjective`, `mcq`, `numerical`, or `multipart`.", ephemeral=True)
+
+        problem = await db.pick_unsolved_or_random_problem(
+            user_id=str(interaction.user.id),
+            subject=topic,
+            min_difficulty=lower_limit,
+            max_difficulty=upper_limit,
+            problem_type=problem_type,
+            category="experimental",
+        )
+
+        if not problem:
+            return await interaction.response.send_message("No experimental problems found matching your criteria. Try expanding the difficulty range.", ephemeral=True)
         await interaction.response.defer()
         await send_problem_presentation(interaction.channel, problem, followup_target=interaction.followup)
 
     async def _build_problems_list_page(self, subject: str | None = None, difficulty: int | None = None,
                                         problem_type: str | None = None, source: str | None = None,
-                                        search: str | None = None, page: int = 1) -> tuple[discord.Embed, int]:
+                                        search: str | None = None, page: int = 1,
+                                        category: str | None = None) -> tuple[discord.Embed, int]:
         per_page = 10
         page = max(1, page)
         offset = (page - 1) * per_page
@@ -2319,23 +2908,35 @@ class ProblemCog(commands.Cog, name="Problems"):
             raise ValueError("Difficulty must be between D1 and D10 (1 to 10).")
         if problem_type:
             problem_type = problem_type.lower().strip()
-            if problem_type not in ("subjective", "mcq", "numerical"):
-                raise ValueError("Problem type must be `subjective`, `mcq`, or `numerical`.")
+            if problem_type not in ("subjective", "mcq", "numerical", "multipart"):
+                raise ValueError("Problem type must be `subjective`, `mcq`, `numerical`, or `multipart`.")
+        if category:
+            cat_l = category.lower().strip()
+            if cat_l not in ("theory", "experimental", "exp"):
+                raise ValueError("Category must be `theory` or `experimental`.")
+            category = "experimental" if cat_l in ("experimental", "exp") else "theory"
         rows, total = await db.list_problem_v2(
             subject=topic, difficulty=difficulty, problem_type=problem_type,
-            source=source, search=search, limit=per_page, offset=offset,
+            source=source, search=search, category=category, limit=per_page, offset=offset,
         )
         total_pages = max(1, (total + per_page - 1) // per_page)
-        embed = discord.Embed(title=f"Problem Bank ({total} total)", color=discord.Color.blurple())
+        title_lbl = f"{category.title()} Problem Bank" if category else "Problem Bank"
+        embed = discord.Embed(title=f"{title_lbl} ({total} total)", color=discord.Color.blurple())
         if not rows:
             embed.description = "No problems matched your filters."
         else:
             lines = []
             for p in rows:
                 src = format_sources(p.get("sources"), p.get("source"), p.get("source_problem"))
+                cat_tag = "Exp, " if (p.get("category") or "theory").lower() == "experimental" else ""
+                p_type_disp = (
+                    f"multipart/{p.get('part_count', len(p.get('parts') or []))}"
+                    if (p.get("is_multipart") or p.get("parts"))
+                    else p.get("problem_type", "subjective")
+                )
                 lines.append(
                     f"`#{p['id']}` ||{p['subject'].replace('_', ' ').title()}|| "
-                    f"(||D{p['difficulty']}||, {p.get('problem_type', 'subjective')}) — ||{src}||"
+                    f"(||D{p['difficulty']}||, {cat_tag}{p_type_disp}) — ||{src}||"
                 )
             embed.description = "\n".join(lines)
         embed.set_footer(text=f"Page {page}/{total_pages} | Use /problem <id> or !problem <id> to open a problem")
@@ -2345,22 +2946,32 @@ class ProblemCog(commands.Cog, name="Problems"):
     @app_commands.describe(
         topic="Optional topic filter",
         difficulty="Optional difficulty (D1-D10 / 1-10)",
-        problem_type="Optional type (subjective, mcq, numerical)",
-        source="Optional source name (e.g. Irodov)",
+        problem_type="Optional type (subjective, mcq, numerical, multipart)",
+        source="Optional source name (e.g. IPhO)",
         search="Optional keyword search",
+        category="Optional category (theory or experimental)",
         page="Page number (default 1)",
     )
-    @app_commands.choices(topic=TOPIC_CHOICES)
+    @app_commands.choices(
+        topic=TOPIC_CHOICES,
+        category=[
+            app_commands.Choice(name="Theory", value="theory"),
+            app_commands.Choice(name="Experimental", value="experimental"),
+        ],
+    )
     async def slash_problems(self, interaction: discord.Interaction, topic: str = None, difficulty: int = None,
-                             problem_type: str = None, source: str = None, search: str = None, page: int = 1):
+                             problem_type: str = None, source: str = None, search: str = None,
+                             category: str = None, page: int = 1):
         try:
-            embed, total_pages = await self._build_problems_list_page(topic, difficulty, problem_type, source, search, page)
+            embed, total_pages = await self._build_problems_list_page(
+                topic, difficulty, problem_type, source, search, page, category=category
+            )
         except ValueError as exc:
             return await interaction.response.send_message(str(exc), ephemeral=True)
         view = (
             SimplePaginatorView(
                 page, total_pages,
-                lambda p: self._build_problems_list_page(topic, difficulty, problem_type, source, search, p),
+                lambda p: self._build_problems_list_page(topic, difficulty, problem_type, source, search, p, category=category),
                 owner_id=interaction.user.id,
             )
             if total_pages > 1 else None
@@ -2439,8 +3050,8 @@ class ProblemCog(commands.Cog, name="Problems"):
             ptype = (problem.get("problem_type") or "subjective").lower()
             if ptype == "mcq":
                 parsed_opts = parse_mcq_answers(clean_val)
-                if not parsed_opts or any(opt not in "ABCD" for opt in parsed_opts):
-                    return False, "MCQ answer must be chosen from A, B, C, D."
+                if not parsed_opts or any(opt not in "ABCDE" for opt in parsed_opts):
+                    return False, "MCQ answer must be chosen from A, B, C, D, E."
                 clean_val = ", ".join(parsed_opts)
                 extra_updates["correct_option"] = clean_val
             elif ptype == "numerical":
@@ -2631,9 +3242,11 @@ class ProblemCog(commands.Cog, name="Problems"):
             return await interaction.followup.send("JSON `difficulty` must be an integer between 1 and 10 (D1-D10).", ephemeral=True)
         difficulty = int(diff_raw)
 
-        problem_type = str(item.get("problem_type") or "subjective").strip().lower()
-        if problem_type not in ("subjective", "mcq", "numerical"):
-            return await interaction.followup.send("JSON `problem_type` must be `subjective`, `mcq`, or `numerical`.", ephemeral=True)
+        parts_field = item.get("parts") if isinstance(item.get("parts"), list) else None
+        category_field = str(item.get("category") or "theory").strip().lower()
+        problem_type = str(item.get("problem_type") or ("multipart" if parts_field else "subjective")).strip().lower()
+        if problem_type not in ("subjective", "mcq", "numerical", "multipart"):
+            return await interaction.followup.send("JSON `problem_type` must be `subjective`, `mcq`, `numerical`, or `multipart`.", ephemeral=True)
 
         final_answer = str(item.get("final_answer") or item.get("answer_latex") or "").strip()
         official_solution = str(item.get("official_solution") or "").strip()
@@ -2641,7 +3254,8 @@ class ProblemCog(commands.Cog, name="Problems"):
         raw_opts = item.get("options")
         options_list: list[str] | None = None
         if isinstance(raw_opts, dict) and raw_opts:
-            options_list = [str(raw_opts.get(k, "")).strip() for k in ("A", "B", "C", "D")]
+            keys = ("A", "B", "C", "D", "E") if "E" in raw_opts else ("A", "B", "C", "D")
+            options_list = [str(raw_opts.get(k, "")).strip() for k in keys]
         elif isinstance(raw_opts, list) and raw_opts:
             options_list = [str(v.get("text") if isinstance(v, dict) else v).strip() for v in raw_opts]
 
@@ -2673,6 +3287,8 @@ class ProblemCog(commands.Cog, name="Problems"):
                 source=source_field,
                 source_problem=source_prob_field,
                 sources=sources_field,
+                category=category_field,
+                parts=parts_field,
             )
             problem = await db.get_problem(pid)
             await _post_daily_announcement(daily_ch, daily_role, problem, day_num, interaction.user)
