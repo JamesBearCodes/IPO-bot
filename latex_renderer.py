@@ -547,13 +547,14 @@ def _render_latex_to_bytes(latex_string: str, heading: str = "") -> bytes:
 
         try:
             if heading:
+                heading_y = 1.0 - (0.15 / fig_height)
                 fig.text(
-                    0.03, 0.96, heading, fontsize=17, color='#E0E0E0',
+                    0.03, heading_y, heading, fontsize=17, color='#E0E0E0',
                     fontstyle='italic', verticalalignment='top', horizontalalignment='left'
                 )
-                body_y = max(0.05, 1.0 - (0.55 / fig_height))
+                body_y = max(0.05, 1.0 - (0.60 / fig_height))
             else:
-                body_y = 0.95
+                body_y = 1.0 - (0.15 / fig_height)
 
             fig.text(
                 0.03, body_y, text_to_render, fontsize=14, color='white',
