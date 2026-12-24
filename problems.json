@@ -102,7 +102,7 @@
   },
   {
     "id": 4,
-    "statement": "F=ma 2012 — Problem 6\n\nHow long after the cannons fire do the projectiles collide?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2012 — Problem 6\n\n[Shared context: The following information applies to questions 6 and 7 Two cannons are arranged vertically, with the lower cannon pointing upward (towards the upper cannon) and the upper cannon pointing downward (towards the lower cannon), 200m above the lower cannon. Simultaneously, they both fire. The muzzle velocity of the lower cannon is 25m/s and the muzzle velocity of the upper cannon is 55m/s. 200 meters]\n\nHow long after the cannons fire do the projectiles collide?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -190,7 +190,7 @@
       "B": "100 N/m",
       "C": "110 N/m",
       "D": "140 N/m",
-      "E": "160 N/m Questions 16 and 17 refer to the information and diagram below. Jonathan is using a rope to lift a box with Becky in it; the box is hanging off the side of a bridge, Jonathan is on top. A rope is hooked up from the box and passes a fixed railing; Jonathan holds the box up by pressing the rope against the railing with a massless, frictionless physics textbook. The static friction coefficient between the rope and railing is $\\mu _ { s }$ ; the kinetic friction coefficient between the rope and railing is $\\mu _ k < \\mu _ s$ ; the mass of the box and Becky combined is M; and the initial height of the bottom of the box above the ground is h. Assume a massless rope."
+      "E": "160 N/m"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -2235,7 +2235,7 @@
   },
   {
     "id": 62,
-    "statement": "F=ma 2017 — Problem 20\n\nIf the collision is completely inelastic, under what condition will the fractional momentum transfer between the two objects be a maximum?\n\n $( A ) \\ m / M \\ll 1$  (B) 0.5 < m/M < 1 (C) m = M (D) 1 < m/M < 2 (E)  $m / M \\gg 1$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 20\n\n[Shared context: The following information applies to questions 20, 21, and 22. A particle of mass $m$ moving at speed $v _ { 0 }$ collides with a particle of mass $M$ which is originally at rest. The fractional momentum transfer f is the absolute value of the final momentum of M divided by the initial momentum of m.]\n\nIf the collision is completely inelastic, under what condition will the fractional momentum transfer between the two objects be a maximum?\n\n $( A ) \\ m / M \\ll 1$  (B) 0.5 < m/M < 1 (C) m = M (D) 1 < m/M < 2 (E)  $m / M \\gg 1$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -2286,7 +2286,7 @@
       "B": "Closing either valve causes $m _ { 2 }$ to rise.",
       "C": "Closing either valve causes $m _ 2$ to fall.",
       "D": "Closing valve A causes $m _ { 2 }$ to rise, and closing valve B causes $m _ { 2 }$ to fall.",
-      "E": "Closing valve A causes $m _ { 2 }$ to fall, and closing valve B causes $m _ { 2 }$ to rise. The following information is relevant to problems 16 and 17."
+      "E": "Closing valve A causes $m _ { 2 }$ to fall, and closing valve B causes $m _ { 2 }$ to rise."
     },
     "correct_option": "A",
     "numeric_answer": null,
@@ -3444,7 +3444,7 @@
   },
   {
     "id": 90,
-    "statement": "F=ma 2008 — Problem 5\n\nWhich of the following acceleration vs. time graphs most closely represents the acceleration of the toy car?\n\n| Acceleration |     | Acceleration |     |    |\n\n|              | (a) |              | (b) |    |\n| Acceleration |     | Acceleration |     | im |\n|              | (c) |              | (d) |    |\n| Acceleration |     | Time (s)     |     |    |\n| (e)          |     |              |     |    |\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 5\n\n[Shared context: The information below is for the next two problems Shown below is the velocity vs. time graph for a toy car moving along a straight line. Velocity (m/s)]\n\nWhich of the following acceleration vs. time graphs most closely represents the acceleration of the toy car?\n\n| Acceleration |     | Acceleration |     |    |\n\n|              | (a) |              | (b) |    |\n| Acceleration |     | Acceleration |     | im |\n|              | (c) |              | (d) |    |\n| Acceleration |     | Time (s)     |     |    |\n| (e)          |     |              |     |    |\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -4619,7 +4619,7 @@
   },
   {
     "id": 121,
-    "statement": "F=ma 2009 — Problem 7\n\nA bird is flying in a straight line initially at 10 m/s. It uniformly increases its speed to 15 m/s while covering a distance of 25 m. What is the magnitude of the acceleration of the bird?\n\n $( \\mathrm { A } ) \\ \\ 5 . 0 \\ \\mathrm { m / s } ^ { 2 }$  (B) 2.5 m/s 2 (C)  $2 . 0 \\text { m / s } ^ 2$  (D) 0.5 m/s 2 (E) 0.2 m/s 2\n\nThe following information is used for questions 8 and 9.\n\nA flat disk rotates about an axis perpendicular to the plane of the disk and through the center of the disk with an angular velocity as shown in the graph below.\n\nAngular Velocity (rad/s) ime (s)\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 7\n\nA bird is flying in a straight line initially at 10 m/s. It uniformly increases its speed to 15 m/s while covering a distance of 25 m. What is the magnitude of the acceleration of the bird?\n\n $( \\mathrm { A } ) \\ \\ 5 . 0 \\ \\mathrm { m / s } ^ { 2 }$  (B) 2.5 m/s 2 (C)  $2 . 0 \\text { m / s } ^ 2$  (D) 0.5 m/s 2 (E) 0.2 m/s 2\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -5320,7 +5320,7 @@
   },
   {
     "id": 140,
-    "statement": "F=ma 2021 — Problem 15\n\nA block is released from rest at the top of a fixed, frictionless ramp with horizontal length L and inclination θ.\n\n2021 F = ma Exam\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2021 — Problem 15\n\nA block is released from rest at the top of a fixed, frictionless ramp with horizontal length L and inclination θ.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -5966,7 +5966,7 @@
   },
   {
     "id": 158,
-    "statement": "F=ma 2017 — Problem 11\n\nIn order for the rod not to rotate after the collision, the second sphere should hit the thin rod at\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 11\n\n[Shared context: The following information applies to questions 11 and 12. A small hard solid sphere of mass m and negligible radius is connected to a thin rod of length L and mass 2m. A second small hard solid sphere, of mass M and negligible radius, is fired perpendicularly at the rod at a distance h above the sphere attached to the rod, and sticks to it.]\n\nIn order for the rod not to rotate after the collision, the second sphere should hit the thin rod at\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -8021,7 +8021,7 @@
       "B": "7 m",
       "C": "14 m",
       "D": "54 m",
-      "E": "330 m The following information applies to questions 17 and 18. A launcher is designed to shoot objects horizontally across an ice rink. It consists of two boards of negligible mass connected via a spring-loaded hinge, which exerts a constant torque $\\tau$ on each board to keep them together. For both problems, neglect friction with either the ice or the launch boards."
+      "E": "330 m"
     },
     "correct_option": "C",
     "numeric_answer": null,
@@ -12031,7 +12031,7 @@
   },
   {
     "id": 329,
-    "statement": "F=ma 2008 — Problem 4\n\nWhat is the maximum displacement from start for the toy car?\n\n(a) 3 m (b) 5 m (c) 6.5 m (d) 7 m (e) 7.5 m\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 4\n\n[Shared context: The information below is for the next two problems Shown below is the velocity vs. time graph for a toy car moving along a straight line. Velocity (m/s)]\n\nWhat is the maximum displacement from start for the toy car?\n\n(a) 3 m (b) 5 m (c) 6.5 m (d) 7 m (e) 7.5 m\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -12478,7 +12478,7 @@
   },
   {
     "id": 339,
-    "statement": "F=ma 2013 — Problem 7\n\nA light car and a heavy truck have the same momentum. The truck weighs ten times as much as the car. How do their kinetic energies compare?\n\n(A) The truck’s kinetic energy is larger by a factor of 100 (B) They truck’s kinetic energy is larger by a factor of 10 (C) They have the same kinetic energy (D) The car’s kinetic energy is larger by a factor of 10 (E) The car’s kinetic energy is larger by a factor of 100\nThe following information applies to questions 8 and 9\n\nA truck is initially moving at velocity v. The driver presses the brake in order to slow the truck to a stop. The brake applies a constant force F to the truck. The truck rolls a distance x before coming to a stop, and the time it takes to stop is t.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 7\n\nA light car and a heavy truck have the same momentum. The truck weighs ten times as much as the car. How do their kinetic energies compare?\n\n(A) The truck’s kinetic energy is larger by a factor of 100 (B) They truck’s kinetic energy is larger by a factor of 10 (C) They have the same kinetic energy (D) The car’s kinetic energy is larger by a factor of 10 (E) The car’s kinetic energy is larger by a factor of 100\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -12846,7 +12846,7 @@
   },
   {
     "id": 350,
-    "statement": "F=ma 2014 — Problem 12\n\nDetermine α.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2014 — Problem 12\n\n[Shared context: The following information applies to questions 12 and 13 A paper helicopter with rotor radius r and weight W is dropped from a height h in air with a density of ρ. Assuming that the helicopter quickly reaches terminal velocity, a function for the time of flight T can be found in the form $$T = k h ^ \\alpha r \\beta \\rho ^ \\delta W ^ \\omega .$$ where $k$ is an unknown dimensionless constant (actually, $1 . 1 6 4 )$ . $\\alpha , \\, \\beta , \\, \\delta ,$ and $\\omega$ are constant exponents to be determined.]\n\nDetermine α.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -15455,7 +15455,7 @@
   },
   {
     "id": 421,
-    "statement": "F=ma 2013 — Problem 4\n\nThe sign shown below consists of two uniform legs attached by a frictionless hinge. The coefficient of friction between the ground and the legs is  $\\mu .$  Which of the following gives the maximum value of  $\\theta$  such that the sign will not collapse?\n\n(A) sin θ = 2µ\n\n $( B ) \\ \\sin \\theta / 2 = \\mu / 2$   $( C ) \\tan \\theta / 2 = \\mu$   $( D ) \\tan \\theta = 2 \\mu$  (E) tan θ/2 = 2µ\nThe following information applies to questions 5 and 6\n\nA student steps onto a stationary elevator and stands on a bathroom scale. The elevator then travels from the top of the building to the bottom. The student records the reading on the scale as a function of time.\n\n120\n\nScale reading (kg)\n\n| 10       | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 |\n\n| Time (s) |    |    |    |    |    |    |    |    |\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 4\n\nThe sign shown below consists of two uniform legs attached by a frictionless hinge. The coefficient of friction between the ground and the legs is  $\\mu .$  Which of the following gives the maximum value of  $\\theta$  such that the sign will not collapse?\n\n(A) sin θ = 2µ\n\n $( B ) \\ \\sin \\theta / 2 = \\mu / 2$   $( C ) \\tan \\theta / 2 = \\mu$   $( D ) \\tan \\theta = 2 \\mu$  (E) tan θ/2 = 2µ\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -19786,7 +19786,7 @@
   },
   {
     "id": 540,
-    "statement": "F=ma 2011 — Problem 19\n\nAfter how much time will the particle first return to the origin?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 19\n\n[Shared context: Questions 19 and 20 refer to the following information ## A particle of mass 2.00 kg moves under a force given by $$\\vec { \\mathbf { F } } = - ( 8 . 0 0 \\text { N / m } ) ( x \\hat { \\mathbf { r } } + y \\hat { \\mathbf { j } } )$$ where $\\mathbf { i }$ and $\\mathbf { j }$ are unit vectors in the $x$ and $y$ directions. The particle is placed at the origin with an initial velocity $\\vec { \\mathbf { v } } = ( 3 . 0 0 \\mathrm { ~ m / s } ) \\hat { \\mathbf { i } } + ( 4 . 0 0 \\mathrm { ~ m / s } ) \\mathbf { j } .$]\n\nAfter how much time will the particle first return to the origin?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -19888,7 +19888,7 @@
   },
   {
     "id": 543,
-    "statement": "F=ma 2013 — Problem 21\n\nThe experiment is repeated with a new pendulum with a rod of length 4L, using the same angle θ0, and the period of motion is found to be T. Which of the following statements is correct?\n\n(A)  $T = 2 T _ 0$  regardless of the value of  $\\theta _ 0$ . (B)  $T > 2 T _ { 0 }$  with  $T \\approx 2 T _ { 0 }$  if  $\\theta _ { 0 } \\ll 1 .$  (C)  $T < 2 T _ 0$  with  $T \\approx 2 T _ 0$  if  $\\theta _ 0 \\ll 1$ . (D)  $T > 2 T _ 0$  for some values of  $\\theta _ 0$  and  $T < 2 T _ 0$  for other values of  $\\theta _ 0$ . (E)  $T _ { 0 }$  and  $T$  are undefined because the motion is not periodic unless  $\\theta _ { 0 } \\ll 1 .$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 21\n\n[Shared context: The following information applies to questions 19, 20, and 21. A simple pendulum experiment is constructed from a point mass m attached to a pivot by a massless rod of length $L$ in a constant gravitational field. The rod is released from an angle $\\theta _ { 0 } < \\pi / 2$ at rest and the period of motion is found to be T0. Ignore air resistance and friction.]\n\nThe experiment is repeated with a new pendulum with a rod of length 4L, using the same angle θ0, and the period of motion is found to be T. Which of the following statements is correct?\n\n(A)  $T = 2 T _ 0$  regardless of the value of  $\\theta _ 0$ . (B)  $T > 2 T _ { 0 }$  with  $T \\approx 2 T _ { 0 }$  if  $\\theta _ { 0 } \\ll 1 .$  (C)  $T < 2 T _ 0$  with  $T \\approx 2 T _ 0$  if  $\\theta _ 0 \\ll 1$ . (D)  $T > 2 T _ 0$  for some values of  $\\theta _ 0$  and  $T < 2 T _ 0$  for other values of  $\\theta _ 0$ . (E)  $T _ { 0 }$  and  $T$  are undefined because the motion is not periodic unless  $\\theta _ { 0 } \\ll 1 .$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "shm",
     "category": "theory",
     "difficulty": 3,
@@ -22936,7 +22936,7 @@
   },
   {
     "id": 630,
-    "statement": "F=ma 2011 — Problem 3\n\nRank the magnitudes of the maximum velocity achieved during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 3\n\n[Shared context: Questions 2 to 4 refer to the three graphs below which show velocity of three objects as a function of time. Each object is moving only in one dimension. velocity (m/s) velocity (m/s) velocity (m/s) ---------------- ------------ ---------------- ----------- --- ---- ---------------- --- ------------ ---------- --- ---- 4 time (s) 2 4 6 8 10 0 2 4 6 8 10 time (s) time (s) Object I Object II Object III]\n\nRank the magnitudes of the maximum velocity achieved during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -26578,7 +26578,7 @@
   },
   {
     "id": 725,
-    "statement": "F=ma 2014 — Problem 23\n\nWhat is the impulse delivered to the astronaut when firing the launcher?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2014 — Problem 23\n\n[Shared context: The following information applies to questions 23 and 24 A 100 kg astronaut carries a launcher loaded with a 10 kg bowling ball; the launcher and the astronaut’s spacesuit have negligible mass. The astronaut discovers that firing the launcher results in the ball moving away from her at a relative speed of 50 m/s.]\n\nWhat is the impulse delivered to the astronaut when firing the launcher?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -29917,7 +29917,7 @@
   },
   {
     "id": 816,
-    "statement": "F=ma 2013 — Problem 18\n\nTwo point particles, each of mass 1 kg, begin in the state shown below.\n\nThe system evolves through internal forces only. Which of the following could be the state after some time has passed?\n\n|           |        |                 | y (m)   |     |     |             |   |      |                   |         |\n\n| y (m)     |        |                 |         |     |     | y (m)       |   |      |                   |         |\n|           |        | −1 0 x (m)      |         |     | 2 3 |             | 3 |      | 1 0 x (m) 1.0 m/s | 2       |\n| y (m) C   |        | 1.0 m/s 1.0 m/s |         |     |     | (D) y (m) 0 |   |      |                   |         |\n|           |        |                 |         |     |     |             |   |      |                   | 1.0 m/s |\n|           | 2 −1 0 |                 |         | 2 3 |     |             |   | 3 −2 | −1 0 1            | 2 3     |\n|           |        | x (m)           |         |     |     |             |   |      | x (m)             |         |\n| (E) y (m) |        | 1.0 m/s         |         |     |     |             |   |      |                   |         |\n|           |        |                 | 1.0 m/s |     |     |             |   |      |                   |         |\n|           |        | 0 x (m)         |         |     |     |             |   |      |                   |         |\nThe following information applies to questions 19, 20, and 21.\n\nA simple pendulum experiment is constructed from a point mass m attached to a pivot by a massless rod of length  $L$  in a constant gravitational field. The rod is released from an angle  $\\theta _ { 0 } < \\pi / 2$  at rest and the period of motion is found to be T0. Ignore air resistance and friction.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 18\n\nTwo point particles, each of mass 1 kg, begin in the state shown below.\n\nThe system evolves through internal forces only. Which of the following could be the state after some time has passed?\n\n|           |        |                 | y (m)   |     |     |             |   |      |                   |         |\n\n| y (m)     |        |                 |         |     |     | y (m)       |   |      |                   |         |\n|           |        | −1 0 x (m)      |         |     | 2 3 |             | 3 |      | 1 0 x (m) 1.0 m/s | 2       |\n| y (m) C   |        | 1.0 m/s 1.0 m/s |         |     |     | (D) y (m) 0 |   |      |                   |         |\n|           |        |                 |         |     |     |             |   |      |                   | 1.0 m/s |\n|           | 2 −1 0 |                 |         | 2 3 |     |             |   | 3 −2 | −1 0 1            | 2 3     |\n|           |        | x (m)           |         |     |     |             |   |      | x (m)             |         |\n| (E) y (m) |        | 1.0 m/s         |         |     |     |             |   |      |                   |         |\n|           |        |                 | 1.0 m/s |     |     |             |   |      |                   |         |\n|           |        | 0 x (m)         |         |     |     |             |   |      |                   |         |\n\n[See attached problem image for exact equations and figures.]",
     "subject": "shm",
     "category": "theory",
     "difficulty": 2,
@@ -32300,7 +32300,7 @@
   },
   {
     "id": 871,
-    "statement": "F=ma 2013 — Problem 8\n\nWhich of the following expressions is equal the initial kinetic energy of the truck (i.e. the kinetic energy before the driver starts braking)?\n\n(A) F x (B) F vt (C) F xt (D) F t (E) Both (a) and (b) are correct\n\n(A) F x (B) F t/2 (C) F xt (D) 2F t (E) 2F x/v\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 8\n\n[Shared context: The following information applies to questions 8 and 9 A truck is initially moving at velocity v. The driver presses the brake in order to slow the truck to a stop. The brake applies a constant force F to the truck. The truck rolls a distance x before coming to a stop, and the time it takes to stop is t.]\n\nWhich of the following expressions is equal the initial kinetic energy of the truck (i.e. the kinetic energy before the driver starts braking)?\n\n(A) F x (B) F vt (C) F xt (D) F t (E) Both (a) and (b) are correct\n\n(A) F x (B) F t/2 (C) F xt (D) 2F t (E) 2F x/v\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -32556,7 +32556,7 @@
   },
   {
     "id": 879,
-    "statement": "F=ma 2009 — Problem 3\n\nSuppose, instead, that all collisions are instantaneous and perfectly inelastic. After a long time, which of the following is true?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 3\n\n[Shared context: The following information is used for questions 2 and 3. Three blocks of identical mass are placed on a frictionless table as shown. The center block is at rest, whereas the other two blocks are moving directly towards it at identical speeds v. The center block is initially closer to the left block than the right one. All motion takes place along a single horizontal line.]\n\nSuppose, instead, that all collisions are instantaneous and perfectly inelastic. After a long time, which of the following is true?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -35652,7 +35652,7 @@
   },
   {
     "id": 970,
-    "statement": "F=ma 2015 — Problem 8\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2015 — Problem 8\n\n[Shared context: The following information applies to questions 7 and 8 Cart A m v0 Cart B 3m Cart C 9m ----- ---------- ---- ----------- ----------- 0 m 1 m 2 m Carts A, B, and C are on a long horizontal frictionless track. The masses of the carts are m, 3m, and 9m. Originally cart B is at rest at the 1.0 meter mark and cart C is at rest on the 2.0 meter mark. Cart A is originally at the zero meter mark moving toward the cart B at a speed of v0.]\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -38119,7 +38119,7 @@
   },
   {
     "id": 1042,
-    "statement": "F=ma 2014 — Problem 11\n\nA point mass m is connected to an ideal spring on a horizontal frictionless surface. The mass is pulled a short distance and then released.\n\nWhich of the following is the most correct plot of the kinetic energy as a function of potential energy?\n\n|          | Ekinetic                            |                  | Ekinetic   |\n\n|          | $E _ { \\text { k i n e t i c } }$ |                  | Ekinetic   |\n| (C)      |                                     | m (D) Epotential | Epotential |\n| Ekinetic |                                     |                  |            |\n| (E)      | Ep otential                         |                  |            |\nThe following information applies to questions 12 and 13\n\nA paper helicopter with rotor radius r and weight W is dropped from a height h in air with a density of ρ.\n\nAssuming that the helicopter quickly reaches terminal velocity, a function for the time of flight T can be found in the form\n\n$$T = k h ^ \\alpha r \\beta \\rho ^ \\delta W ^ \\omega .$$\n\nwhere  $k$  is an unknown dimensionless constant (actually,  $1 . 1 6 4 )$ .  $\\alpha , \\, \\beta , \\, \\delta ,$  and  $\\omega$  are constant exponents to be determined.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2014 — Problem 11\n\nA point mass m is connected to an ideal spring on a horizontal frictionless surface. The mass is pulled a short distance and then released.\n\nWhich of the following is the most correct plot of the kinetic energy as a function of potential energy?\n\n|          | Ekinetic                            |                  | Ekinetic   |\n\n|          | $E _ { \\text { k i n e t i c } }$ |                  | Ekinetic   |\n| (C)      |                                     | m (D) Epotential | Epotential |\n| Ekinetic |                                     |                  |            |\n| (E)      | Ep otential                         |                  |            |\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -40073,7 +40073,7 @@
   },
   {
     "id": 1094,
-    "statement": "F=ma 2016 — Problem 15\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2016 — Problem 15\n\n[Shared context: The following information applies to questions 14 and 15. A uniform rod of length l lies on a frictionless horizontal surface. One end of the rod is attached to a pivot. An un-stretched spring of length $L \\gg l$ lies on the surface perpendicular to the rod; one end of the spring is attached to the movable end of the rod, and the other end is attached to a fixed post. When the rod is rotated slightly about the pivot, it oscillates at frequency f. Pivot Not to scal Post 14. The spring attachment is moved to the midpoint of the rod, and the post is moved so the spring remains unstretched and perpendicular to the rod. The system is again set into small oscillations. What is the new frequency of oscillation? (A) f/2 (B) f/√ 2 (C) f (D) $\\sqrt { 2 } f$ (E) 2f Pivot Po 15. The spring attachment is moved back to the end of the rod; the post is moved so that it is in line with the rod and the pivot and the spring is unstretched. The post is then moved away from the pivot by an additional amount l. What is the new frequency of oscillation? Pivot l L + l ww ------------------------- ------- --- ---------- (A) f/3 (B) $f / \\sqrt { 3 }$ (C) f (D) √ 3f (E) 3f 16. A ball rolls from the back of a large truck traveling 10.0 m/s to the right. The ball is traveling horizontally at 8.0 m/s to the left relative to an observer in the truck. The ball lands on the roadway 1.25 m below its starting level. How far behind the truck does it land? (A) 0.50 m (B) 1.0 m (C) 4.0 m (D) 5.0 m (E) 9.0 m 17. As shown in the figure, a ping-pong ball with mass m with initial horizontal velocity v and angular velocity $\\omega$ comes into contact with the ground. Friction is not negligible, so both the velocity and angular velocity of the ping-pong ball changes. What is the critical velocity vc such that the ping-pong will stop and remain stopped? Treat the ping-pong ball as a hollow sphere. $( A ) \\ v = \\frac { 2 } { 3 } R \\omega$ (B) $v = \\frac { 2 } { 5 } R \\omega$ (C) $v = R \\omega$ (D) $v = \\frac { 3 } { 5 } R \\omega$ (E) $v = \\frac { 5 } { 3 } R \\omega$ 18. A spinning object begins from rest and accelerates to an angular velocity of $\\omega = \\pi / 1 5$ rad/s with an angular acceleration of $\\alpha = \\pi / 7 5$ rad/s2 . It remains spinning at that constant angular velocity and then stops with an angular acceleration of the same magnitude as it previously accelerated. The object made a total of 3 complete rotations during the entire motion. How much time did the motion take? (A) 75 s (B) 80 s (C) 85 s (D) 90 s (E) 95 s 19. A semicircular wire of radius R is oriented vertically. A small bead is released from rest at the top of the wire, it slides without friction under the influence of gravity to the bottom, where is then leaves the wire horizontally and falls a distance H to the ground. The bead lands a horizontal distance D away from where it was launched. H D Which of the following is a correct graph of $R H$ against $D ^ { 2 } ?$ (A) RH RH (C) RH -------- ---- -------- -------- 0 D2 0 0 D2 (D) RH (E) RH -------- --- -------- ---- 2 D2 20. A uniform solid right prism whose cross section is an isosceles right triangle with height h and width $w = 2 h$ is placed on an incline that has a variable angle with the horizontal $\\theta$ . What is the minimum coefficient of static friction so that the prism topples before it begins sliding as θ is slowly increased from zero? (A) 0.71 (B) 1.41 (C) 1.50 (D) 1.73 (E) 3.00 The following information applies to questions 21 and 22. A small ball of mass 3m is at rest on the ground. A second small ball of mass m is positioned above the ground by a vertical massless rod of length L that is also attached to the ball on the ground. The original orientation of the rod is directly vertical, and the top ball is given a small horizontal nudge. There is no friction; assume that everything happens in a single plane. 21. Determine the horizontal displacement x of the second ball just before it hits the ground. $( A ) \\ x = \\frac { 3 } { 4 } L$ $( B ) \\ x = \\frac { 3 } { 5 } L$ (C) $x = \\frac { 1 } { 4 } L$ (D) $x = \\frac { 1 } { 3 } L$ (E) $x = \\frac { 2 } { 5 } L$ 22. Determine the speed v of the second (originally top) ball just before it hits the ground. $( A ) \\ v = \\sqrt { 2 g L }$ (B) $v = \\sqrt { g L }$ (C) $v = \\sqrt { 2 g L / 3 }$ (D) $v = \\sqrt { 3 g L / 2 }$ (E) $v = \\sqrt { g L / 4 }$ 23. A uniform thin circular rubber band of mass M and spring constant k has an original radius R. Now it is tossed into the air. Assume it remains circular when stabilized in air and rotates at angular speed $\\omega$ about its center uniformly. Which of the following gives the new radius of the rubber band? $( A ) \\ ( 2 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ $( B ) \\ ( 4 \\pi k R ) / ( 4 \\pi k - M \\omega ^ { 2 } )$ $( \\mathrm { C } ) \\ ( 8 \\pi ^ { 2 } k R ) / ( 8 \\pi ^ { 2 } k - M \\omega ^ { 2 } )$ (D) $( 4 \\pi ^ 2 k R ) / ( 4 \\pi ^ 2 k - M \\omega ^ 2 )$ (E) $( 4 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ 24. The moment of inertia of a uniform equilateral triangle with mass m and side length a about an axis through one of its sides and parallel to that side is (1/8)ma2 . What is the moment of inertia of a uniform regular hexagon of mass m and side length a about an axis through two opposite vertices? (A) $( 1 / 6 ) m a ^ 2$ (B) $( 5 / 2 4 ) m a ^ 2$ (C) $( 1 7 / 7 2 ) m a ^ { 2 }$ (D) $( 1 9 / 7 2 ) m a ^ 2$ (E) $( 9 / 3 2 ) m a ^ 2$ 25. Three students make measurements of the length of a 1.50 meter rod. Each student reports an uncertainty estimate representing an independent random error applicable to the measurement. Alice: A single measurement using a 2.0 meter long tape measure, to within ±2 mm. Bob: Two measurements using a wooden meter stick, each to within ±2 mm, which he adds together. Christina: Two measurements using a machinist’s meter ruler, each to within ±1 mm, which she adds together. The students’ teacher prefers measurements that are likely to have less error. Which is the correct order of preference? (A) Christina’s is preferable to Alice’s, which is preferable to Bob’s (B) Alice’s is preferable to Christina’s, which is preferable to Bob’s (C) Alice’s and Christina’s are equally preferable; both are preferable to Bob’s (D) Christina’s is preferable to both Alice’s and to Bob’s, which are equally preferable (E) Alice’s is preferable to Bob’s and Christina’s, which are equally preferable]\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -41746,7 +41746,7 @@
       "B": "48 J",
       "C": "60 J",
       "D": "72 J",
-      "E": "96 J ## The following information applies to questions 6 and 7 Two cannons are arranged vertically, with the lower cannon pointing upward (towards the upper cannon) and the upper cannon pointing downward (towards the lower cannon), 200m above the lower cannon. Simultaneously, they both fire. The muzzle velocity of the lower cannon is 25m/s and the muzzle velocity of the upper cannon is 55m/s. 200 meters"
+      "E": "96 J ##"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -42401,7 +42401,7 @@
   },
   {
     "id": 1158,
-    "statement": "F=ma 2011 — Problem 4\n\nRank the magnitudes of the distance traveled during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 4\n\n[Shared context: Questions 2 to 4 refer to the three graphs below which show velocity of three objects as a function of time. Each object is moving only in one dimension. velocity (m/s) velocity (m/s) velocity (m/s) ---------------- ------------ ---------------- ----------- --- ---- ---------------- --- ------------ ---------- --- ---- 4 time (s) 2 4 6 8 10 0 2 4 6 8 10 time (s) time (s) Object I Object II Object III]\n\nRank the magnitudes of the distance traveled during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -42599,7 +42599,7 @@
   },
   {
     "id": 1164,
-    "statement": "F=ma 2013 — Problem 20\n\nWhat is the maximum value of the tension in the rod?\n\n(A) mg\n\n(B) 2mg\n\n $( C ) \\ m L \\theta _ 0 / T _ 0 ^ 2$  (D)  $m g \\sin \\theta _ 0$  (E)  $m g ( 3 - 2 \\cos \\theta _ 0 )$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 20\n\n[Shared context: The following information applies to questions 19, 20, and 21. A simple pendulum experiment is constructed from a point mass m attached to a pivot by a massless rod of length $L$ in a constant gravitational field. The rod is released from an angle $\\theta _ { 0 } < \\pi / 2$ at rest and the period of motion is found to be T0. Ignore air resistance and friction.]\n\nWhat is the maximum value of the tension in the rod?\n\n(A) mg\n\n(B) 2mg\n\n $( C ) \\ m L \\theta _ 0 / T _ 0 ^ 2$  (D)  $m g \\sin \\theta _ 0$  (E)  $m g ( 3 - 2 \\cos \\theta _ 0 )$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -44138,7 +44138,7 @@
   },
   {
     "id": 1209,
-    "statement": "F=ma 2020 Exam B — Problem 8\n\nA conveyor belt is moving with velocity v to the east. A block with velocity v to the south slides from the ground onto the conveyor belt. The coefficient of friction between the block and the belt is µ. The block stops slipping after a time\n\n $( A ) \\frac { v } { \\sqrt { 2 } \\mu g }$  (B)  $\\frac { v } { u q }$   $( C ) \\frac { \\sqrt { 2 } v } { \\mu q }$\n\n(D) 2v\n\n$$\\mu g$$\n\n(E) The block never stops slipping.\n\nThe following information is relevant to problems 9 and 10.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2020 Exam B — Problem 8\n\nA conveyor belt is moving with velocity v to the east. A block with velocity v to the south slides from the ground onto the conveyor belt. The coefficient of friction between the block and the belt is µ. The block stops slipping after a time\n\n $( A ) \\frac { v } { \\sqrt { 2 } \\mu g }$  (B)  $\\frac { v } { u q }$   $( C ) \\frac { \\sqrt { 2 } v } { \\mu q }$\n\n(D) 2v\n\n$$\\mu g$$\n\n(E) The block never stops slipping.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -45195,7 +45195,7 @@
       "B": "The gravitational force between the two bodies remains constant.",
       "C": "The total angular momentum of the system increases.",
       "D": "The total angular momentum of the system remains constant.",
-      "E": "The period of the orbit of two bodies remains constant. ## The following information applies to questions 23 and 24 A 100 kg astronaut carries a launcher loaded with a 10 kg bowling ball; the launcher and the astronaut’s spacesuit have negligible mass. The astronaut discovers that firing the launcher results in the ball moving away from her at a relative speed of 50 m/s."
+      "E": "The period of the orbit of two bodies remains constant. ##"
     },
     "correct_option": "E",
     "numeric_answer": null,
@@ -45265,7 +45265,7 @@
       "B": "1.79 m",
       "C": "2.29 m",
       "D": "3.04 m",
-      "E": "9.14 m The following figure is used for questions 15 and 16. M A small block of mass $m$ is moving on a horizontal table surface at initial speed $v _ { 0 } .$ It then moves smoothly onto a sloped big block of mass M. The big block can also move on the table surface. Assume that everything moves without friction."
+      "E": "9.14 m"
     },
     "correct_option": "B",
     "numeric_answer": null,
@@ -46210,7 +46210,7 @@
   },
   {
     "id": 1265,
-    "statement": "F=ma 2017 — Problem 7\n\nThe rate at which the kinetic energy of the train and snow increases is\n\n(A) 0 (B) Mgv\n\n $( C ) \\frac { 1 } { 2 } M v ^ 2$  (D)  $\\frac { 1 } { 2 } \\rho v ^ 2$  (E)  $\\rho v ^ 2$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 7\n\n[Shared context: The following information applies to questions 7 and 8. A train, originally of mass M, is traveling on a frictionless straight horizontal track with constant speed $v$ . Snow starts to fall vertically and sticks to the train at a rate of $\\rho ,$ where $\\rho$ has units of kilograms per second. The train’s engine keeps the train moving at constant speed v as snow accumulates on the train.]\n\nThe rate at which the kinetic energy of the train and snow increases is\n\n(A) 0 (B) Mgv\n\n $( C ) \\frac { 1 } { 2 } M v ^ 2$  (D)  $\\frac { 1 } { 2 } \\rho v ^ 2$  (E)  $\\rho v ^ 2$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -46242,7 +46242,7 @@
   },
   {
     "id": 1266,
-    "statement": "F=ma 2014 — Problem 13\n\nDetermine  $\\beta$ .\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2014 — Problem 13\n\n[Shared context: The following information applies to questions 12 and 13 A paper helicopter with rotor radius r and weight W is dropped from a height h in air with a density of ρ. Assuming that the helicopter quickly reaches terminal velocity, a function for the time of flight T can be found in the form $$T = k h ^ \\alpha r \\beta \\rho ^ \\delta W ^ \\omega .$$ where $k$ is an unknown dimensionless constant (actually, $1 . 1 6 4 )$ . $\\alpha , \\, \\beta , \\, \\delta ,$ and $\\omega$ are constant exponents to be determined.]\n\nDetermine  $\\beta$ .\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -46382,7 +46382,7 @@
   },
   {
     "id": 1270,
-    "statement": "F=ma 2009 — Problem 8\n\nDetermine the angular acceleration of the disk when t = 2.0 s.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 8\n\n[Shared context: The following information is used for questions 8 and 9. A flat disk rotates about an axis perpendicular to the plane of the disk and through the center of the disk with an angular velocity as shown in the graph below. Angular Velocity (rad/s) ime (s)]\n\nDetermine the angular acceleration of the disk when t = 2.0 s.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -47139,7 +47139,7 @@
       "B": "400 g",
       "C": "500 g",
       "D": "600 g",
-      "E": "700 g The following information applies to questions 7 and 8. A train, originally of mass M, is traveling on a frictionless straight horizontal track with constant speed $v$ . Snow starts to fall vertically and sticks to the train at a rate of $\\rho ,$ where $\\rho$ has units of kilograms per second. The train’s engine keeps the train moving at constant speed v as snow accumulates on the train."
+      "E": "700 g"
     },
     "correct_option": "E",
     "numeric_answer": null,
@@ -49337,7 +49337,7 @@
   },
   {
     "id": 1350,
-    "statement": "F=ma 2016 — Problem 14\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2016 — Problem 14\n\n[Shared context: The following information applies to questions 14 and 15. A uniform rod of length l lies on a frictionless horizontal surface. One end of the rod is attached to a pivot. An un-stretched spring of length $L \\gg l$ lies on the surface perpendicular to the rod; one end of the spring is attached to the movable end of the rod, and the other end is attached to a fixed post. When the rod is rotated slightly about the pivot, it oscillates at frequency f. Pivot Not to scal Post 14. The spring attachment is moved to the midpoint of the rod, and the post is moved so the spring remains unstretched and perpendicular to the rod. The system is again set into small oscillations. What is the new frequency of oscillation? (A) f/2 (B) f/√ 2 (C) f (D) $\\sqrt { 2 } f$ (E) 2f Pivot Po 15. The spring attachment is moved back to the end of the rod; the post is moved so that it is in line with the rod and the pivot and the spring is unstretched. The post is then moved away from the pivot by an additional amount l. What is the new frequency of oscillation? Pivot l L + l ww ------------------------- ------- --- ---------- (A) f/3 (B) $f / \\sqrt { 3 }$ (C) f (D) √ 3f (E) 3f 16. A ball rolls from the back of a large truck traveling 10.0 m/s to the right. The ball is traveling horizontally at 8.0 m/s to the left relative to an observer in the truck. The ball lands on the roadway 1.25 m below its starting level. How far behind the truck does it land? (A) 0.50 m (B) 1.0 m (C) 4.0 m (D) 5.0 m (E) 9.0 m 17. As shown in the figure, a ping-pong ball with mass m with initial horizontal velocity v and angular velocity $\\omega$ comes into contact with the ground. Friction is not negligible, so both the velocity and angular velocity of the ping-pong ball changes. What is the critical velocity vc such that the ping-pong will stop and remain stopped? Treat the ping-pong ball as a hollow sphere. $( A ) \\ v = \\frac { 2 } { 3 } R \\omega$ (B) $v = \\frac { 2 } { 5 } R \\omega$ (C) $v = R \\omega$ (D) $v = \\frac { 3 } { 5 } R \\omega$ (E) $v = \\frac { 5 } { 3 } R \\omega$ 18. A spinning object begins from rest and accelerates to an angular velocity of $\\omega = \\pi / 1 5$ rad/s with an angular acceleration of $\\alpha = \\pi / 7 5$ rad/s2 . It remains spinning at that constant angular velocity and then stops with an angular acceleration of the same magnitude as it previously accelerated. The object made a total of 3 complete rotations during the entire motion. How much time did the motion take? (A) 75 s (B) 80 s (C) 85 s (D) 90 s (E) 95 s 19. A semicircular wire of radius R is oriented vertically. A small bead is released from rest at the top of the wire, it slides without friction under the influence of gravity to the bottom, where is then leaves the wire horizontally and falls a distance H to the ground. The bead lands a horizontal distance D away from where it was launched. H D Which of the following is a correct graph of $R H$ against $D ^ { 2 } ?$ (A) RH RH (C) RH -------- ---- -------- -------- 0 D2 0 0 D2 (D) RH (E) RH -------- --- -------- ---- 2 D2 20. A uniform solid right prism whose cross section is an isosceles right triangle with height h and width $w = 2 h$ is placed on an incline that has a variable angle with the horizontal $\\theta$ . What is the minimum coefficient of static friction so that the prism topples before it begins sliding as θ is slowly increased from zero? (A) 0.71 (B) 1.41 (C) 1.50 (D) 1.73 (E) 3.00 The following information applies to questions 21 and 22. A small ball of mass 3m is at rest on the ground. A second small ball of mass m is positioned above the ground by a vertical massless rod of length L that is also attached to the ball on the ground. The original orientation of the rod is directly vertical, and the top ball is given a small horizontal nudge. There is no friction; assume that everything happens in a single plane. 21. Determine the horizontal displacement x of the second ball just before it hits the ground. $( A ) \\ x = \\frac { 3 } { 4 } L$ $( B ) \\ x = \\frac { 3 } { 5 } L$ (C) $x = \\frac { 1 } { 4 } L$ (D) $x = \\frac { 1 } { 3 } L$ (E) $x = \\frac { 2 } { 5 } L$ 22. Determine the speed v of the second (originally top) ball just before it hits the ground. $( A ) \\ v = \\sqrt { 2 g L }$ (B) $v = \\sqrt { g L }$ (C) $v = \\sqrt { 2 g L / 3 }$ (D) $v = \\sqrt { 3 g L / 2 }$ (E) $v = \\sqrt { g L / 4 }$ 23. A uniform thin circular rubber band of mass M and spring constant k has an original radius R. Now it is tossed into the air. Assume it remains circular when stabilized in air and rotates at angular speed $\\omega$ about its center uniformly. Which of the following gives the new radius of the rubber band? $( A ) \\ ( 2 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ $( B ) \\ ( 4 \\pi k R ) / ( 4 \\pi k - M \\omega ^ { 2 } )$ $( \\mathrm { C } ) \\ ( 8 \\pi ^ { 2 } k R ) / ( 8 \\pi ^ { 2 } k - M \\omega ^ { 2 } )$ (D) $( 4 \\pi ^ 2 k R ) / ( 4 \\pi ^ 2 k - M \\omega ^ 2 )$ (E) $( 4 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ 24. The moment of inertia of a uniform equilateral triangle with mass m and side length a about an axis through one of its sides and parallel to that side is (1/8)ma2 . What is the moment of inertia of a uniform regular hexagon of mass m and side length a about an axis through two opposite vertices? (A) $( 1 / 6 ) m a ^ 2$ (B) $( 5 / 2 4 ) m a ^ 2$ (C) $( 1 7 / 7 2 ) m a ^ { 2 }$ (D) $( 1 9 / 7 2 ) m a ^ 2$ (E) $( 9 / 3 2 ) m a ^ 2$ 25. Three students make measurements of the length of a 1.50 meter rod. Each student reports an uncertainty estimate representing an independent random error applicable to the measurement. Alice: A single measurement using a 2.0 meter long tape measure, to within ±2 mm. Bob: Two measurements using a wooden meter stick, each to within ±2 mm, which he adds together. Christina: Two measurements using a machinist’s meter ruler, each to within ±1 mm, which she adds together. The students’ teacher prefers measurements that are likely to have less error. Which is the correct order of preference? (A) Christina’s is preferable to Alice’s, which is preferable to Bob’s (B) Alice’s is preferable to Christina’s, which is preferable to Bob’s (C) Alice’s and Christina’s are equally preferable; both are preferable to Bob’s (D) Christina’s is preferable to both Alice’s and to Bob’s, which are equally preferable (E) Alice’s is preferable to Bob’s and Christina’s, which are equally preferable]\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -50308,7 +50308,7 @@
   },
   {
     "id": 1377,
-    "statement": "F=ma 2019 Exam A — Problem 18\n\nThe disc is removed and replaced with a pie-shaped wedge of the same mass m, so that the hinge is still initially held open at an angle θ, as shown in the following figure. If the wedge is released from rest, what is its speed after it exits the launcher?\n\n$$( A ) \\sqrt { \\frac { 7 } { 2 m \\theta } }$$\n\n(B)  $\\sqrt { \\frac { 4 \\pi \\theta } { \\pi } }$\n\n$$( C ) \\sqrt { \\frac { 7 \\theta ^ 2 } { 2 m } }$$\n\n(D)  $\\sqrt { \\frac { 2 \\pi \\theta } { m } }$\n\n(E)  $\\sqrt { \\frac { 2 \\tau } { m \\theta } }$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2019 Exam A — Problem 18\n\n[Shared context: The following information applies to questions 17 and 18. A launcher is designed to shoot objects horizontally across an ice rink. It consists of two boards of negligible mass connected via a spring-loaded hinge, which exerts a constant torque $\\tau$ on each board to keep them together. For both problems, neglect friction with either the ice or the launch boards.]\n\nThe disc is removed and replaced with a pie-shaped wedge of the same mass m, so that the hinge is still initially held open at an angle θ, as shown in the following figure. If the wedge is released from rest, what is its speed after it exits the launcher?\n\n$$( A ) \\sqrt { \\frac { 7 } { 2 m \\theta } }$$\n\n(B)  $\\sqrt { \\frac { 4 \\pi \\theta } { \\pi } }$\n\n$$( C ) \\sqrt { \\frac { 7 \\theta ^ 2 } { 2 m } }$$\n\n(D)  $\\sqrt { \\frac { 2 \\pi \\theta } { m } }$\n\n(E)  $\\sqrt { \\frac { 2 \\tau } { m \\theta } }$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -51761,7 +51761,7 @@
   },
   {
     "id": 1413,
-    "statement": "F=ma 2017 — Problem 21\n\nIf the collision is perfectly elastic, what is the maximum possible fractional momentum transfer, fmax?\n\n $( A ) \\ 0 < f _ { \\max } < \\frac { 1 } { 2 }$   $( B ) \\quad f _ { \\max } = \\frac { 1 } { 2 }$   $( C ) \\frac { 1 } { 2 } < f _ { \\max } < \\frac { 3 } { 2 }$  (D)  $f _ { \\max } = 2$  (E)  $f _ { \\max } \\geq 3$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 21\n\n[Shared context: The following information applies to questions 20, 21, and 22. A particle of mass $m$ moving at speed $v _ { 0 }$ collides with a particle of mass $M$ which is originally at rest. The fractional momentum transfer f is the absolute value of the final momentum of M divided by the initial momentum of m.]\n\nIf the collision is perfectly elastic, what is the maximum possible fractional momentum transfer, fmax?\n\n $( A ) \\ 0 < f _ { \\max } < \\frac { 1 } { 2 }$   $( B ) \\quad f _ { \\max } = \\frac { 1 } { 2 }$   $( C ) \\frac { 1 } { 2 } < f _ { \\max } < \\frac { 3 } { 2 }$  (D)  $f _ { \\max } = 2$  (E)  $f _ { \\max } \\geq 3$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -51799,7 +51799,7 @@
   },
   {
     "id": 1414,
-    "statement": "F=ma 2008 — Problem 11\n\nWhich is the best value for the coefficient of friction between the block and the surface?\n\n(a) 0.05 (b) 0.07 (c) 0.09 (d) 0.5 (e) 0.6\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 11\n\n[Shared context: The following information applies to the next two problems An experiment consists of pulling a heavy wooden block across a level surface with a spring force meter. The constant force for each try is recorded, as is the acceleration of the block. The data are shown below. | Force F in Newtons | 3.05 | 3.45 | 4.05 | 4.45 | 5.05 | | acceleration a in meters/second2 | 0.095 | 0.205 | 0.295 | 0.405 | 0.495 |]\n\nWhich is the best value for the coefficient of friction between the block and the surface?\n\n(a) 0.05 (b) 0.07 (c) 0.09 (d) 0.5 (e) 0.6\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -53797,7 +53797,7 @@
   },
   {
     "id": 1472,
-    "statement": "F=ma 2017 — Problem 14\n\nWhich of the following four objects, each with mass M and radius R, would have the largest acceleration down the incline?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 14\n\n[Shared context: The following information applies to questions 14 and 15. An object starting from rest can roll without slipping down an incline.]\n\nWhich of the following four objects, each with mass M and radius R, would have the largest acceleration down the incline?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -57997,7 +57997,7 @@
   },
   {
     "id": 1586,
-    "statement": "F=ma 2013 — Problem 22\n\nA simplified model on the foot is shown. When a student of mass m = 60 kg stands on a single toe, the tension T in the Achilles Tendon is closest to\n\nApp\n\nr Rule\n\n(A) T = 600 N (B) T = 1200 N (C) T = 1800 N (D) T = 2400 N (E) T = 3000 N\nThe following information applies to questions 23 and 24\n\nA man with mass m jumps off of a high bridge with a bungee cord attached to his ankles. The man falls through a maximum distance H at which point the bungee cord brings him to a momentary rest before he bounces back up. The bungee cord is perfectly elastic, obeying Hooke’s force law with a spring constant k, and stretches from an original length of  $L _ { 0 }$  to a final length  $L = L _ { 0 } + h$ . The maximum tension in the Bungee cord is four times the weight of the man.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 22\n\nA simplified model on the foot is shown. When a student of mass m = 60 kg stands on a single toe, the tension T in the Achilles Tendon is closest to\n\nApp\n\nr Rule\n\n(A) T = 600 N (B) T = 1200 N (C) T = 1800 N (D) T = 2400 N (E) T = 3000 N\n\n[See attached problem image for exact equations and figures.]",
     "subject": "shm",
     "category": "theory",
     "difficulty": 3,
@@ -58259,7 +58259,7 @@
   },
   {
     "id": 1594,
-    "statement": "F=ma 2020 Exam A — Problem 8\n\nThe velocity versus position plot of a particle is shown below. Which following choices is the correct acceleration vs. position plot of the particle?\n\na (A) a (B) x (D) (E)\n\n(C)\n\nThe following information is relevant to problems 9 and 10.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2020 Exam A — Problem 8\n\nThe velocity versus position plot of a particle is shown below. Which following choices is the correct acceleration vs. position plot of the particle?\n\na (A) a (B) x (D) (E)\n\n(C)\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -60145,7 +60145,7 @@
       "B": "0.16 m/s",
       "C": "1.4 m/s",
       "D": "2.0 m/s",
-      "E": "3.23 m/s The following information applies to questions 7 and 8 Cart A m v0 Cart B 3m Cart C 9m ----- ---------- ---- ----------- ----------- 0 m 1 m 2 m Carts A, B, and C are on a long horizontal frictionless track. The masses of the carts are m, 3m, and 9m. Originally cart B is at rest at the 1.0 meter mark and cart C is at rest on the 2.0 meter mark. Cart A is originally at the zero meter mark moving toward the cart B at a speed of v0. 7. Assuming that all collisions are completely inelastic, what is the final speed of cart C? $( A ) \\ v _ 0 / 1 3$ $( B ) \\ v _ 0 / 1 0$ $( C ) \\ v _ 0 / 9$ (D) $v _ 0 / 3$ (E) 2v0/5 8. Assuming that all collisions are completely elastic, what is the final speed of cart C? $( A ) \\ v _ 0 / 8$ $( B ) \\ v _ 0 / 4$ $( C ) \\ v _ 0 / 2$ (D) $v _ 0$ (E) 2v0 ## The following information applies to questions 9 and 10 A 0.650 kg ball moving at 5.00 m/s collides with a 0.750 kg ball that is originally at rest. After the collision, the 0.750 kg ball moves off with a speed of 4.00 m/s, and the 0.650 kg ball moves off at a right angle to the final direction of motion of the 0.750 kg ball. 9. What is the final speed of the 0.650 kg ball? (A) 1.92 m/s (B) 2.32 m/s (C) 3.00 m/s (D) 4.64 m/s (E) 5.77 m/s 10. Let the change in total kinetic energy in this collision be defined by $\\Delta K = K _ { f } - K _ { i } ,$ where $K _ { f }$ is the total final kinetic energy, and $K _ { i }$ is the total initial kinetic energy. Which of the following is true? (A) $\\Delta K = ( K _ i + K _ f ) / 2$ $( B ) \\ K _ f < \\Delta K < K _ i$ $( C ) \\ 0 < \\Delta K < K _ f$ (D) $\\Delta K = 0$ (E) $- K _ i < \\Delta K < 0$ 11. A sphere floats in water with 2/3 of the volume of the sphere submerged. The sphere is removed and placed in oil that has 3/4 the density of water. If it floats in the oil, what fraction of the sphere would be submerged in the oil? (A) 1/12 (B) 1/2 (C) 8/9 (D) 17/12 (E) The sphere will not float, it will sink in the oil. The following information applies to questions 12 and 13 A pendulum consists of a small bob of mass m attached to a fixed point by a string of length L. The pendulum bob swings down from rest from an initial angle $\\theta _ { \\mathrm { m a x } } < 9 0$ degrees. 12. Which of the following statements about the pendulum bob’s acceleration is true? (A) The magnitude of the acceleration is constant for the motion. (B) The magnitude of the acceleration at the lowest point is g, the acceleration of free fall. (C) The magnitude of the acceleration is zero at some point of the pendulum’s swing. (D) The acceleration is always directed toward the center of the circle. (E) The acceleration at the bottom of the swing is pointing vertically upward. 13. Consider the pendulum bob when it is at an angle $\\theta = \\frac { 1 } { 2 } \\theta _ { \\max }$ on the way up (moving toward $\\theta _ { \\mathrm { m a x } }$ ). What is the direction of the acceleration vector? θ θ ----- --- ----- (A) θ θma (C) D) (E) ## The following information applies to questions 14 and 15 A 3.0 meter long massless rod is free to rotate horizontally about its center. Two 5.0 kg point objects are originally located at the ends of the rod; they are free to slide on the frictionless rod and are kept from flying off the rod by an inflexible massless rope that connects the two objects. Originally the system is rotating at 4.0 radians per second; assume the system is completely frictionless; and ignore any concerns about instability of the system. 14. Calculate the original tension in the rope. (A) 60 N (B) 106 N (C) 120 N (D) 240 N (E) 480 N 15. The rope is slowly tightened by a small massless motor attached to one of the objects. It is done in such a way as to pull the two objects closer to the center of the rotating rod. How much work is done by the motor in pulling the two objects from the ends of the rod until they are each 0.5 meters from the center of rotation? (A) 120 J (B) 180 J (C) 240 J (D) 1440 J (E) 1620 J 16. Shown below is a graph of potential energy as a function of position for a 0.50 kg object. E (J) Which of the following statements is NOT true in the range 0 cm < x < 6 cm? (A) The object could be at equilibrium at either x = 1 cm or x = 3 cm. (B) The minimum possible total energy for this object in the range is -10 J. (C) The magnitude of the force on the object at 4 cm is approximately 1000 N. (D) If the total energy of the particle is 0 J then the object will have a maximum kinetic energy of 10 J. (E) The magnitude of the acceleration of the object at $x = 2$ cm is approximately $4 ~ \\mathrm { c m / s } ^ 2$ . 17. A flywheel can rotate in order to store kinetic energy. The flywheel is a uniform disk made of a material with a density $\\rho$ and tensile strength $\\sigma$ (measured in Pascals), a radius $r ,$ and a thickness h. The flywheel is rotating at the maximum possible angular velocity so that it does not break. Which of the following expression correctly gives the maximum kinetic energy per kilogram that can be stored in the flywheel? Assume that $\\alpha$ is a dimensionless constant. $( A ) \\ \\alpha \\sqrt { \\rho \\sigma / r }$ $( B ) \\ \\alpha h \\sqrt { \\rho \\sigma / r }$ $( C ) \\ \\alpha \\sqrt { ( h / r ) } ( \\sigma / \\rho ) ^ 2$ $( D ) \\ \\alpha ( h / r ) ( \\sigma / \\rho )$ (E) ασ/ρ 18. Shown below are three graphs of the same data. $$\\log ( y ) \\log ( y )$$ $$\\log ( x )$$ Which is the correct functional relationship between the data points? Assume a and b are constants. $( A ) \\ y = a x + b$ $( B ) \\ y = a x ^ 2 + b$ $( C ) \\ y = a x ^ b$ (D) $y = a e ^ { b x }$ (E) $y = a \\log x + b$ ## The following information applies to questions 19 and 20 A U-tube manometer consists of a uniform diameter cylindrical tube that is bent into a U shape. It is originally filled with water that has a density $\\rho _ { w }$ . The total length of the column of water is L. Ignore surface tension and viscosity. 19. The water is displaced slightly so that one side moves up a distance x and the other side lowers a distance x. Find the frequency of oscillation. $( A ) \\quad \\frac { 1 } { 2 \\pi } \\sqrt { 2 g / L }$ $( B ) \\ 2 \\pi \\sqrt { g / L }$ $( C ) \\quad \\frac { 1 } { 2 \\pi } \\sqrt { 2 L / g }$ $( D ) \\quad \\frac { 1 } { 2 \\pi } \\sqrt { g / \\rho _ w }$ (E) $2 \\pi \\sqrt { \\rho _ w g L }$ 20. Oil with a density half that of water is added to one side of the tube until the total length of oil is equal to the total length of water. Determine the equilibrium height difference between the two sides (A) L (B) L/2 (C) L/3 (D) 3L/4 (E) L/4 21. An object launched vertically upward from the ground with a speed of 50 m/s bounces off of the ground on the return trip with a coefficient of restitution given by $C _ { R } = 0 . 9$ , meaning that immediately after a bounce the upward speed is 90% of the previous downward speed. The ball continues to bounce like this; what is the total amount of time between when the ball is launched and when it finally comes to a rest? Assume the collision time is zero; the bounce is instantaneous. Treat the problem as ideally classical and ignore any quantum effects that might happen for very small bounces. (A) 71 s (B) 100 s (C) 141 s (D) 1000 s (E) ∞ (the ball never comes to a rest) 22. A solid ball is released from rest down inclines of various inclination angles $\\theta$ but through a fixed vertical height $h$ . The coefficient of static and kinetic friction are both equal to $\\mu$ . Which of the following graphs best represents the total kinetic energy of the ball at the bottom of the incline as a function of the angle of the incline? Ekinetic Ekinetic ---------- --- ---- ---------- --- ---- 0 θ 90 0 θ 90 Ekinetic Ekinetic ---------- ----- ---- ---------- ---- 0 θ θ 90 0 90 Ekinetic 0 θ 90 23. A 2.0 kg object falls from rest a distance of 5.0 meters onto a 6.0 kg object that is supported by a vertical massless spring with spring constant k = 72 N/m. The two objects stick together after the collision, which results in the mass/spring system oscillating. What is the maximum magnitude of the displacement of the 6.0 kg object from its original location before it is struck by the falling object? (A) 0.27 m (B) 1.1 m (C) 2.5 m (D) 2.8 m (E) 3.1 m ## 24. The speed of a transverse wave on a long cylindrical steel string is given by $$v = \\sqrt { \\frac { T } { M / L } } ,$$ where T is the tension in the string, M is the mass, and L is the length of the string. Ignore any string stiffness, and assume that it does not stretch when tightened. Consider two steel strings of the same length, the first with radius $r _ { 1 }$ and a second thicker string with radius $r _ { 2 } = 4 r _ { 1 }$ . Each string is tightened to the maximum possible tension without breaking. What is the ratio $f _ { 1 } / f _ { 2 }$ of the fundamental frequencies of vibration on the two strings? (A) 1 (B) $\\sqrt { 2 }$ (C) 2 (D) $2 \\sqrt { 2 }$ (E) 4 25. Two identical carts A and B each with mass m are connected via a spring with spring constant k. Two additional springs, identical to the first, connect the carts to two fixed points. The carts are free to oscillate under the effect of the springs in one dimensional frictionless motion. Cart A Cart B -------- -------- ----- Imm www Under suitable initial conditions, the two carts will oscillate in phase according to $$x _ { \\text { A } } ( t ) = x _ 0 \\sin \\omega _ 1 t = x _ { \\text { B } } ( t )$$ where $x _ { \\mathrm { A } }$ and $x _ { \\mathrm { B } }$ are the locations of carts A and B relative to their respective equilibrium positions. Under other suitable initial conditions, the two carts will oscillate exactly out of phase according to $$x _ { \\text { A } } ( t ) = x _ 0 \\sin \\omega _ 2 t = - x _ { \\text { B } } ( t )$$ Determine the ratio $\\omega _ { 2 } / \\omega _ { 1 }$ (A) $\\sqrt { 3 }$ (B) 2 (C) $2 \\sqrt { 2 }$ (D) 3 (E) 5"
+      "E": "3.23 m/s"
     },
     "correct_option": "A",
     "numeric_answer": null,
@@ -61624,7 +61624,7 @@
       "B": "0.52 m",
       "C": "0.59 m",
       "D": "0.69 m",
-      "E": "0.71 m ## Questions 19 and 20 refer to the following information ## A particle of mass 2.00 kg moves under a force given by $$\\vec { \\mathbf { F } } = - ( 8 . 0 0 \\text { N / m } ) ( x \\hat { \\mathbf { r } } + y \\hat { \\mathbf { j } } )$$ where $\\mathbf { i }$ and $\\mathbf { j }$ are unit vectors in the $x$ and $y$ directions. The particle is placed at the origin with an initial velocity $\\vec { \\mathbf { v } } = ( 3 . 0 0 \\mathrm { ~ m / s } ) \\hat { \\mathbf { i } } + ( 4 . 0 0 \\mathrm { ~ m / s } ) \\mathbf { j } .$"
+      "E": "0.71 m ##"
     },
     "correct_option": "A",
     "numeric_answer": null,
@@ -61783,7 +61783,7 @@
   },
   {
     "id": 1692,
-    "statement": "F=ma 2019 Exam B — Problem 16\n\nHow long does it take the hoop to return to its starting position?\n\n $( A ) \\frac { v _ 0 } { 2 \\mu _ k g }$  (B)  $\\frac { 2 v _ 0 } { 2 v _ 0 }$  µkg (C) µkv0 2g (D) µkv0 g (E) 2µkv0\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2019 Exam B — Problem 16\n\n[Shared context: The following information applies to 16 and 17. A hoop of radius $r$ is launched to the right at initial speed $v _ { 0 }$ at ground-level. As it is launched, it is also spun counterclockwise at angular velocity 3v0/r. The coefficient of kinetic friction between the ground and the hoop is $\\mu _ k$ .]\n\nHow long does it take the hoop to return to its starting position?\n\n $( A ) \\frac { v _ 0 } { 2 \\mu _ k g }$  (B)  $\\frac { 2 v _ 0 } { 2 v _ 0 }$  µkg (C) µkv0 2g (D) µkv0 g (E) 2µkv0\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -61815,7 +61815,7 @@
   },
   {
     "id": 1693,
-    "statement": "F=ma 2010 — Problem 16\n\nFollowing the previous set up, find the speed v of the small block after it leaves the slope.\n\n $( A ) \\ v = v _ 0$  (B)  $v = \\frac { m } { m + M } v _ 0$   $( C ) \\ v = \\frac { M } { m + M } v _ 0$   $( D ) \\ v = \\frac { M - m } { m } v _ 0$   $( E ) \\ v = \\frac { M - m } { m + M } v _ 0$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2010 — Problem 16\n\n[Shared context: The following figure is used for questions 15 and 16. M A small block of mass $m$ is moving on a horizontal table surface at initial speed $v _ { 0 } .$ It then moves smoothly onto a sloped big block of mass M. The big block can also move on the table surface. Assume that everything moves without friction.]\n\nFollowing the previous set up, find the speed v of the small block after it leaves the slope.\n\n $( A ) \\ v = v _ 0$  (B)  $v = \\frac { m } { m + M } v _ 0$   $( C ) \\ v = \\frac { M } { m + M } v _ 0$   $( D ) \\ v = \\frac { M - m } { m } v _ 0$   $( E ) \\ v = \\frac { M - m } { m + M } v _ 0$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -61930,7 +61930,7 @@
       "B": "decreases, approaching a nonzero constant",
       "C": "decreases, approaching zero",
       "D": "increases, approaching a finite constant",
-      "E": "increases to infinity The following information applies to questions 14 and 15. An object starting from rest can roll without slipping down an incline."
+      "E": "increases to infinity"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -62051,7 +62051,7 @@
   },
   {
     "id": 1700,
-    "statement": "F=ma 2017 — Problem 10\n\nThe handle of a gallon of milk is plugged by a manufacturing defect. After removing the cap and pouring out some milk, the level of milk in the main part of the jug is lower than in the handle, as shown in the figure. Which statement is true of the gauge pressure  $P$  of the milk at the bottom of the jug?  $\\rho$  is the density of the milk.\n\nlug\n\nH\n\n $( A ) \\ P = \\rho g h$  (B)  $P = \\rho g H$   $( C ) \\ \\rho g H < P < \\rho g h$  (D)  $P > \\rho g h$  (E)  $P < \\rho g H$\n\nThe following information applies to questions 11 and 12.\n\nA small hard solid sphere of mass m and negligible radius is connected to a thin rod of length L and mass 2m. A second small hard solid sphere, of mass M and negligible radius, is fired perpendicularly at the rod at a distance h above the sphere attached to the rod, and sticks to it.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 10\n\nThe handle of a gallon of milk is plugged by a manufacturing defect. After removing the cap and pouring out some milk, the level of milk in the main part of the jug is lower than in the handle, as shown in the figure. Which statement is true of the gauge pressure  $P$  of the milk at the bottom of the jug?  $\\rho$  is the density of the milk.\n\nlug\n\nH\n\n $( A ) \\ P = \\rho g h$  (B)  $P = \\rho g H$   $( C ) \\ \\rho g H < P < \\rho g h$  (D)  $P > \\rho g h$  (E)  $P < \\rho g H$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -63651,7 +63651,7 @@
       "B": "0.15",
       "C": "0.22",
       "D": "0.29",
-      "E": "0.37 The following information applies to questions 20, 21, and 22. A particle of mass $m$ moving at speed $v _ { 0 }$ collides with a particle of mass $M$ which is originally at rest. The fractional momentum transfer f is the absolute value of the final momentum of M divided by the initial momentum of m."
+      "E": "0.37"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -66161,7 +66161,7 @@
   },
   {
     "id": 1817,
-    "statement": "F=ma 2009 — Problem 9\n\nThrough what net angle does the disk turn during the 3 seconds?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 9\n\n[Shared context: The following information is used for questions 8 and 9. A flat disk rotates about an axis perpendicular to the plane of the disk and through the center of the disk with an angular velocity as shown in the graph below. Angular Velocity (rad/s) ime (s)]\n\nThrough what net angle does the disk turn during the 3 seconds?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -66796,7 +66796,7 @@
   },
   {
     "id": 1836,
-    "statement": "F=ma 2016 — Problem 4\n\nA small bead slides from rest along a wire that is shaped like a vertical uniform helix (spring). Which graph below shows the magnitude of the acceleration a as a function of time?\n\n  a                                                                                a            a\n --------------------------- -------- -- ---------------------------------------- --- -------- --- --------\n                                          acceleration acceleration acceleration\n  0                           time t                                               0   time t   0   time t\n  a                                                                                a\n  acceleration acceleration\n  0 0                         time t                                               0   time t\n                                                                                   0\n\nThe following information applies to questions 5 and 6.\n\nConsider a particle in a box where the force of gravity is down as shown in the figure.\n\nThe particle has an initial velocity as shown, and the box has a constant acceleration to the right. 5. In the frame of the box, which of the following is a possible path followed by the particle?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2016 — Problem 4\n\nA small bead slides from rest along a wire that is shaped like a vertical uniform helix (spring). Which graph below shows the magnitude of the acceleration a as a function of time?\n\n  a                                                                                a            a\n --------------------------- -------- -- ---------------------------------------- --- -------- --- --------\n                                          acceleration acceleration acceleration\n  0                           time t                                               0   time t   0   time t\n  a                                                                                a\n  acceleration acceleration\n  0 0                         time t                                               0   time t\n                                                                                   0\n\n[See attached problem image for exact equations and figures.]",
     "subject": "shm",
     "category": "theory",
     "difficulty": 1,
@@ -66809,7 +66809,7 @@
       "B": "Option (B) — see attached problem image",
       "C": "----- ----- -----",
       "D": "Option (D) — see attached problem image",
-      "E": "S 6. If the magnitude of the acceleration of the box is chosen correctly, the launched particle will follow a path that returns to the point that it was launched. In the frame of the box, which path is followed by the particle? (A) (D) 7. A mass on a frictionless table is attached to the midpoint of an originally unstretched spring fixed at the ends. If the mass is displaced a distance A parallel to the table surface but perpendicular to the spring, it exhibits oscillations. The period T of the oscillations (A) does not depend on A. (B) increases as A increases, approaching a fixed value. (C) decreases as A increases, approaching a fixed value. (D) is approximately constant for small values of A, then increases without bound. (E) is approximately constant for small values of A, then decreases without bound. ## 8. Kepler’s Laws state that I. the orbits of planets are elliptical with one focus at the sun, II. a line connecting the sun and a planet sweeps out equal areas in equal times, and III. the square the period of a planet’s orbit is proportional to the cube of its semimajor axis. Which of these laws would remain true if the force of gravity were proportional to $1 / r ^ { 3 }$ rather than $1 / r ^ 2 ?$ (A) Only I. (B) Only II. (C) Only III. (D) Both II and III. (E) None of the above. 9. A small bead is placed on the top of a frictionless glass sphere of diameter D as shown. The bead is given a slight push and starts sliding down along the sphere. Find the speed v of the bead at the point at which the which the bead leaves the sphere. $$( A ) \\ v = \\sqrt { g D }$$ (B) $v = \\sqrt { 4 g D / 5 }$ (C) $v = \\sqrt { 2 g D / 3 }$ (D) $v = \\sqrt { g D / 2 }$ (E) $v = \\sqrt { g D / 3 }$ 10. Two blocks are suspended by two massless elastic strings to the ceiling as shown in the figure. The masses of the upper and lower block are $m _ { 1 } = 2$ kg and $m _ { 2 } = 4$ kg respectively. If the upper string is suddenly cut just above the top block what are the accelerations of the two blocks at the moment when the top block begins to fall? ## m2 (A) upper: $1 0 \\text { m / s } ^ 2$ ; lower: 0 (B) upper: 10 m/s2 ; lower: 10 m/s2 (C) upper: 20 m/s2 ; lower: 10 m/s2 (D) upper: 30 m/s2 ; lower: 0 (E) upper: 30 m/s2 ; lower: 10 m/s2 11. The power output from a certain experimental car design to be shaped like a cube is proportional to the mass $m$ of the car. The force of air friction on the car is proportional to $A v ^ { 2 } ,$ where $v$ is the speed of the car and A the cross sectional area. On a level surface the car has a maximum speed vmax. Assuming that all versions of this design have the same density, then which of the following is true? $( A ) \\ v _ { \\max } \\propto m ^ { 1 / 9 }$ $( B ) \\ v _ { \\max } \\propto m ^ { 1 / 7 }$ $( C ) \\ v _ { \\max } \\propto m ^ { 1 / 3 }$ (D) $v _ { \\max } \\propto m ^ { 2 / 3 }$ (E) $v _ { \\max } \\propto m ^ { 3 / 4 }$ 12. A block floats partially submerged in a container of liquid. When the entire container is accelerated upward, which of the following happens? Assume that both the liquid and the block are incompressible. (A) The block descends down lower into the liquid. (B) The block ascends up higher in the liquid. (C) The block does not ascend nor descend in the liquid. (D) The answer depends on the direction of motion of the container. (E) The answer depends on the rate of change of the acceleration 13. An object of mass $m _ { 1 }$ initially moving at speed $v _ { 0 }$ collides with an originally stationary object of mass $m _ { 2 } = \\alpha m _ { 1 }$ , where $\\alpha < 1$ . The collision could be completely elastic, completely inelastic, or partially inelastic. After the collision the two objects move at speeds $v _ { 1 }$ and $v _ { 2 }$ . Assume that the collision is one dimensional, and that object one cannot pass through object two. After the collision, the speed ratio $r _ { 2 } = v _ { 2 } / v _ { 0 }$ of object $2$ is bounded by $( A ) \\ ( 1 - \\alpha ) / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1$ $( B ) \\ ( 1 - \\alpha ) / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1 / ( 1 + \\alpha )$ $( C ) \\ \\alpha / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1$ (D) $0 \\leq r _ 2 \\leq 2 \\alpha / ( 1 + \\alpha )$ $( E ) \\ 1 / ( 1 + \\alpha ) \\leq r _ 2 \\leq 2 / ( 1 + \\alpha )$ The following information applies to questions 14 and 15. A uniform rod of length l lies on a frictionless horizontal surface. One end of the rod is attached to a pivot. An un-stretched spring of length $L \\gg l$ lies on the surface perpendicular to the rod; one end of the spring is attached to the movable end of the rod, and the other end is attached to a fixed post. When the rod is rotated slightly about the pivot, it oscillates at frequency f. Pivot Not to scal Post 14. The spring attachment is moved to the midpoint of the rod, and the post is moved so the spring remains unstretched and perpendicular to the rod. The system is again set into small oscillations. What is the new frequency of oscillation? (A) f/2 (B) f/√ 2 (C) f (D) $\\sqrt { 2 } f$ (E) 2f Pivot Po 15. The spring attachment is moved back to the end of the rod; the post is moved so that it is in line with the rod and the pivot and the spring is unstretched. The post is then moved away from the pivot by an additional amount l. What is the new frequency of oscillation? Pivot l L + l ww ------------------------- ------- --- ---------- (A) f/3 (B) $f / \\sqrt { 3 }$ (C) f (D) √ 3f (E) 3f 16. A ball rolls from the back of a large truck traveling 10.0 m/s to the right. The ball is traveling horizontally at 8.0 m/s to the left relative to an observer in the truck. The ball lands on the roadway 1.25 m below its starting level. How far behind the truck does it land? (A) 0.50 m (B) 1.0 m (C) 4.0 m (D) 5.0 m (E) 9.0 m 17. As shown in the figure, a ping-pong ball with mass m with initial horizontal velocity v and angular velocity $\\omega$ comes into contact with the ground. Friction is not negligible, so both the velocity and angular velocity of the ping-pong ball changes. What is the critical velocity vc such that the ping-pong will stop and remain stopped? Treat the ping-pong ball as a hollow sphere. $( A ) \\ v = \\frac { 2 } { 3 } R \\omega$ (B) $v = \\frac { 2 } { 5 } R \\omega$ (C) $v = R \\omega$ (D) $v = \\frac { 3 } { 5 } R \\omega$ (E) $v = \\frac { 5 } { 3 } R \\omega$ 18. A spinning object begins from rest and accelerates to an angular velocity of $\\omega = \\pi / 1 5$ rad/s with an angular acceleration of $\\alpha = \\pi / 7 5$ rad/s2 . It remains spinning at that constant angular velocity and then stops with an angular acceleration of the same magnitude as it previously accelerated. The object made a total of 3 complete rotations during the entire motion. How much time did the motion take? (A) 75 s (B) 80 s (C) 85 s (D) 90 s (E) 95 s 19. A semicircular wire of radius R is oriented vertically. A small bead is released from rest at the top of the wire, it slides without friction under the influence of gravity to the bottom, where is then leaves the wire horizontally and falls a distance H to the ground. The bead lands a horizontal distance D away from where it was launched. H D Which of the following is a correct graph of $R H$ against $D ^ { 2 } ?$ (A) RH RH (C) RH -------- ---- -------- -------- 0 D2 0 0 D2 (D) RH (E) RH -------- --- -------- ---- 2 D2 20. A uniform solid right prism whose cross section is an isosceles right triangle with height h and width $w = 2 h$ is placed on an incline that has a variable angle with the horizontal $\\theta$ . What is the minimum coefficient of static friction so that the prism topples before it begins sliding as θ is slowly increased from zero? (A) 0.71 (B) 1.41 (C) 1.50 (D) 1.73 (E) 3.00 The following information applies to questions 21 and 22. A small ball of mass 3m is at rest on the ground. A second small ball of mass m is positioned above the ground by a vertical massless rod of length L that is also attached to the ball on the ground. The original orientation of the rod is directly vertical, and the top ball is given a small horizontal nudge. There is no friction; assume that everything happens in a single plane. 21. Determine the horizontal displacement x of the second ball just before it hits the ground. $( A ) \\ x = \\frac { 3 } { 4 } L$ $( B ) \\ x = \\frac { 3 } { 5 } L$ (C) $x = \\frac { 1 } { 4 } L$ (D) $x = \\frac { 1 } { 3 } L$ (E) $x = \\frac { 2 } { 5 } L$ 22. Determine the speed v of the second (originally top) ball just before it hits the ground. $( A ) \\ v = \\sqrt { 2 g L }$ (B) $v = \\sqrt { g L }$ (C) $v = \\sqrt { 2 g L / 3 }$ (D) $v = \\sqrt { 3 g L / 2 }$ (E) $v = \\sqrt { g L / 4 }$ 23. A uniform thin circular rubber band of mass M and spring constant k has an original radius R. Now it is tossed into the air. Assume it remains circular when stabilized in air and rotates at angular speed $\\omega$ about its center uniformly. Which of the following gives the new radius of the rubber band? $( A ) \\ ( 2 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ $( B ) \\ ( 4 \\pi k R ) / ( 4 \\pi k - M \\omega ^ { 2 } )$ $( \\mathrm { C } ) \\ ( 8 \\pi ^ { 2 } k R ) / ( 8 \\pi ^ { 2 } k - M \\omega ^ { 2 } )$ (D) $( 4 \\pi ^ 2 k R ) / ( 4 \\pi ^ 2 k - M \\omega ^ 2 )$ (E) $( 4 \\pi k R ) / ( 2 \\pi k - M \\omega ^ 2 )$ 24. The moment of inertia of a uniform equilateral triangle with mass m and side length a about an axis through one of its sides and parallel to that side is (1/8)ma2 . What is the moment of inertia of a uniform regular hexagon of mass m and side length a about an axis through two opposite vertices? (A) $( 1 / 6 ) m a ^ 2$ (B) $( 5 / 2 4 ) m a ^ 2$ (C) $( 1 7 / 7 2 ) m a ^ { 2 }$ (D) $( 1 9 / 7 2 ) m a ^ 2$ (E) $( 9 / 3 2 ) m a ^ 2$ 25. Three students make measurements of the length of a 1.50 meter rod. Each student reports an uncertainty estimate representing an independent random error applicable to the measurement. Alice: A single measurement using a 2.0 meter long tape measure, to within ±2 mm. Bob: Two measurements using a wooden meter stick, each to within ±2 mm, which he adds together. Christina: Two measurements using a machinist’s meter ruler, each to within ±1 mm, which she adds together. The students’ teacher prefers measurements that are likely to have less error. Which is the correct order of preference? (A) Christina’s is preferable to Alice’s, which is preferable to Bob’s (B) Alice’s is preferable to Christina’s, which is preferable to Bob’s (C) Alice’s and Christina’s are equally preferable; both are preferable to Bob’s (D) Christina’s is preferable to both Alice’s and to Bob’s, which are equally preferable (E) Alice’s is preferable to Bob’s and Christina’s, which are equally preferable"
+      "E": "S 6. If the magnitude of the acceleration of the box is chosen correctly, the launched particle will follow a path that returns to the point that it was launched. In the frame of the box, which path is followed by the particle? (A) (D) 7. A mass on a frictionless table is attached to the midpoint of an originally unstretched spring fixed at the ends. If the mass is displaced a distance A parallel to the table surface but perpendicular to the spring, it exhibits oscillations. The period T of the oscillations (A) does not depend on A. (B) increases as A increases, approaching a fixed value. (C) decreases as A increases, approaching a fixed value. (D) is approximately constant for small values of A, then increases without bound. (E) is approximately constant for small values of A, then decreases without bound. ## 8. Kepler’s Laws state that I. the orbits of planets are elliptical with one focus at the sun, II. a line connecting the sun and a planet sweeps out equal areas in equal times, and III. the square the period of a planet’s orbit is proportional to the cube of its semimajor axis. Which of these laws would remain true if the force of gravity were proportional to $1 / r ^ { 3 }$ rather than $1 / r ^ 2 ?$ (A) Only I. (B) Only II. (C) Only III. (D) Both II and III. (E) None of the above. 9. A small bead is placed on the top of a frictionless glass sphere of diameter D as shown. The bead is given a slight push and starts sliding down along the sphere. Find the speed v of the bead at the point at which the which the bead leaves the sphere. $$( A ) \\ v = \\sqrt { g D }$$ (B) $v = \\sqrt { 4 g D / 5 }$ (C) $v = \\sqrt { 2 g D / 3 }$ (D) $v = \\sqrt { g D / 2 }$ (E) $v = \\sqrt { g D / 3 }$ 10. Two blocks are suspended by two massless elastic strings to the ceiling as shown in the figure. The masses of the upper and lower block are $m _ { 1 } = 2$ kg and $m _ { 2 } = 4$ kg respectively. If the upper string is suddenly cut just above the top block what are the accelerations of the two blocks at the moment when the top block begins to fall? ## m2 (A) upper: $1 0 \\text { m / s } ^ 2$ ; lower: 0 (B) upper: 10 m/s2 ; lower: 10 m/s2 (C) upper: 20 m/s2 ; lower: 10 m/s2 (D) upper: 30 m/s2 ; lower: 0 (E) upper: 30 m/s2 ; lower: 10 m/s2 11. The power output from a certain experimental car design to be shaped like a cube is proportional to the mass $m$ of the car. The force of air friction on the car is proportional to $A v ^ { 2 } ,$ where $v$ is the speed of the car and A the cross sectional area. On a level surface the car has a maximum speed vmax. Assuming that all versions of this design have the same density, then which of the following is true? $( A ) \\ v _ { \\max } \\propto m ^ { 1 / 9 }$ $( B ) \\ v _ { \\max } \\propto m ^ { 1 / 7 }$ $( C ) \\ v _ { \\max } \\propto m ^ { 1 / 3 }$ (D) $v _ { \\max } \\propto m ^ { 2 / 3 }$ (E) $v _ { \\max } \\propto m ^ { 3 / 4 }$ 12. A block floats partially submerged in a container of liquid. When the entire container is accelerated upward, which of the following happens? Assume that both the liquid and the block are incompressible. (A) The block descends down lower into the liquid. (B) The block ascends up higher in the liquid. (C) The block does not ascend nor descend in the liquid. (D) The answer depends on the direction of motion of the container. (E) The answer depends on the rate of change of the acceleration 13. An object of mass $m _ { 1 }$ initially moving at speed $v _ { 0 }$ collides with an originally stationary object of mass $m _ { 2 } = \\alpha m _ { 1 }$ , where $\\alpha < 1$ . The collision could be completely elastic, completely inelastic, or partially inelastic. After the collision the two objects move at speeds $v _ { 1 }$ and $v _ { 2 }$ . Assume that the collision is one dimensional, and that object one cannot pass through object two. After the collision, the speed ratio $r _ { 2 } = v _ { 2 } / v _ { 0 }$ of object $2$ is bounded by $( A ) \\ ( 1 - \\alpha ) / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1$ $( B ) \\ ( 1 - \\alpha ) / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1 / ( 1 + \\alpha )$ $( C ) \\ \\alpha / ( 1 + \\alpha ) \\leq r _ 2 \\leq 1$ (D) $0 \\leq r _ 2 \\leq 2 \\alpha / ( 1 + \\alpha )$ $( E ) \\ 1 / ( 1 + \\alpha ) \\leq r _ 2 \\leq 2 / ( 1 + \\alpha )$"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -67733,7 +67733,7 @@
   },
   {
     "id": 1863,
-    "statement": "F=ma 2013 — Problem 19\n\nAt what angle  $\\theta _ { g }$  during the swing is the tension in the rod the greatest?\n\n(A) The tension is the greatest at the point  $\\theta _ g = \\theta _ 0$ . (B) The tension is the greatest at the point  $\\theta _ { g } = 0$ . (C) The tension is the greatest at an angle  $\\theta _ g$  with  $0 < \\theta _ g < \\theta _ 0$ . (D) The tension is constant. (E) None of the above is true for all values of  $\\theta _ { 0 }$  with  $0 < \\theta _ { 0 } < \\pi / 2$ .\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 19\n\n[Shared context: The following information applies to questions 19, 20, and 21. A simple pendulum experiment is constructed from a point mass m attached to a pivot by a massless rod of length $L$ in a constant gravitational field. The rod is released from an angle $\\theta _ { 0 } < \\pi / 2$ at rest and the period of motion is found to be T0. Ignore air resistance and friction.]\n\nAt what angle  $\\theta _ { g }$  during the swing is the tension in the rod the greatest?\n\n(A) The tension is the greatest at the point  $\\theta _ g = \\theta _ 0$ . (B) The tension is the greatest at the point  $\\theta _ { g } = 0$ . (C) The tension is the greatest at an angle  $\\theta _ g$  with  $0 < \\theta _ g < \\theta _ 0$ . (D) The tension is constant. (E) None of the above is true for all values of  $\\theta _ { 0 }$  with  $0 < \\theta _ { 0 } < \\pi / 2$ .\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -69027,7 +69027,7 @@
   },
   {
     "id": 1900,
-    "statement": "F=ma 2013 — Problem 5\n\nAt what time(s) does the student have maximum downward velocity?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 5\n\n[Shared context: The following information applies to questions 5 and 6 A student steps onto a stationary elevator and stands on a bathroom scale. The elevator then travels from the top of the building to the bottom. The student records the reading on the scale as a function of time. 120 Scale reading (kg) | 10 | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | | Time (s) | | | | | | | | |]\n\nAt what time(s) does the student have maximum downward velocity?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -69305,7 +69305,7 @@
   },
   {
     "id": 1908,
-    "statement": "F=ma 2008 — Problem 3\n\nThe position vs. time graph for an object moving in a straight line is shown below. What is the instantaneous velocity at t = 2 s?\n\n| Position (m) | Time (s) |\n\n(a) −2 m/s (b)  $- \\frac { 1 } { 2 }$  m/s (c) 0 m/s (d) 2 m/s (e) 4 m/s\nThe information below is for the next two problems\n\nShown below is the velocity vs. time graph for a toy car moving along a straight line.\n\nVelocity (m/s)\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 3\n\nThe position vs. time graph for an object moving in a straight line is shown below. What is the instantaneous velocity at t = 2 s?\n\n| Position (m) | Time (s) |\n\n(a) −2 m/s (b)  $- \\frac { 1 } { 2 }$  m/s (c) 0 m/s (d) 2 m/s (e) 4 m/s\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -70496,7 +70496,7 @@
   },
   {
     "id": 1936,
-    "statement": "F=ma 2008 — Problem 10\n\nWhich is the best value for the mass of the block?\n\n(a) 3 kg (b) 5 kg (c) 10 kg (d) 20 kg (e) 30 kg\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 10\n\n[Shared context: The following information applies to the next two problems An experiment consists of pulling a heavy wooden block across a level surface with a spring force meter. The constant force for each try is recorded, as is the acceleration of the block. The data are shown below. | Force F in Newtons | 3.05 | 3.45 | 4.05 | 4.45 | 5.05 | | acceleration a in meters/second2 | 0.095 | 0.205 | 0.295 | 0.405 | 0.495 |]\n\nWhich is the best value for the mass of the block?\n\n(a) 3 kg (b) 5 kg (c) 10 kg (d) 20 kg (e) 30 kg\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -73961,7 +73961,7 @@
   },
   {
     "id": 2024,
-    "statement": "F=ma 2012 — Problem 7\n\nHow far beneath the top cannon do the projectiles collide?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2012 — Problem 7\n\n[Shared context: The following information applies to questions 6 and 7 Two cannons are arranged vertically, with the lower cannon pointing upward (towards the upper cannon) and the upper cannon pointing downward (towards the lower cannon), 200m above the lower cannon. Simultaneously, they both fire. The muzzle velocity of the lower cannon is 25m/s and the muzzle velocity of the upper cannon is 55m/s. 200 meters]\n\nHow far beneath the top cannon do the projectiles collide?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -74815,7 +74815,7 @@
       "B": "30.3 km",
       "C": "31.2 km",
       "D": "36.5 km",
-      "E": "38.9 km Questions 2 to 4 refer to the three graphs below which show velocity of three objects as a function of time. Each object is moving only in one dimension. velocity (m/s) velocity (m/s) velocity (m/s) ---------------- ------------ ---------------- ----------- --- ---- ---------------- --- ------------ ---------- --- ---- 4 time (s) 2 4 6 8 10 0 2 4 6 8 10 time (s) time (s) Object I Object II Object III"
+      "E": "38.9 km"
     },
     "correct_option": "A",
     "numeric_answer": null,
@@ -75380,7 +75380,7 @@
   },
   {
     "id": 2065,
-    "statement": "F=ma 2019 Exam A — Problem 17\n\nA hard disc is pushed into the launcher between the boards until the boards make contact with it a distance  $\\ell$  from the hinge and are open to an angle  $\\theta ,$  as shown in the figure. What is the minimum force necessary to hold the disc in this position?\n\n $( A ) \\ 2 \\tau \\sin ( \\theta / 2 ) / \\ell$   $( B ) \\ 2 \\tau \\cos ( \\theta / 2 ) / \\ell$   $( C ) \\ \\tau \\cos ( \\theta ) / \\ell$   $( D ) \\ \\tau \\tan ( \\theta ) / \\ell$  (E)  $2 \\tau \\tan ( \\theta ) / \\ell$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2019 Exam A — Problem 17\n\n[Shared context: The following information applies to questions 17 and 18. A launcher is designed to shoot objects horizontally across an ice rink. It consists of two boards of negligible mass connected via a spring-loaded hinge, which exerts a constant torque $\\tau$ on each board to keep them together. For both problems, neglect friction with either the ice or the launch boards.]\n\nA hard disc is pushed into the launcher between the boards until the boards make contact with it a distance  $\\ell$  from the hinge and are open to an angle  $\\theta ,$  as shown in the figure. What is the minimum force necessary to hold the disc in this position?\n\n $( A ) \\ 2 \\tau \\sin ( \\theta / 2 ) / \\ell$   $( B ) \\ 2 \\tau \\cos ( \\theta / 2 ) / \\ell$   $( C ) \\ \\tau \\cos ( \\theta ) / \\ell$   $( D ) \\ \\tau \\tan ( \\theta ) / \\ell$  (E)  $2 \\tau \\tan ( \\theta ) / \\ell$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -75892,7 +75892,7 @@
   },
   {
     "id": 2080,
-    "statement": "F=ma 2009 — Problem 20\n\nConsider a completely inelastic collision between two lumps of space goo. Lump 1 has mass m and originally moves directly north with a speed  $v _ 0$ . Lump 2 has mass  $3 m$  and originally moves directly east with speed v0/2. What is the final speed of the masses after the collision? Ignore gravity, and assume the two lumps stick together after the collision.\n\n $( A ) \\ 7 / 1 6 \\ \\ v _ { 0 }$  (B)  $\\sqrt { 5 } / 8$  v0 (C)  $\\sqrt { 1 3 } / 8$  v0 (D)  $5 / 8 \\ v _ 0$  (E)  $\\sqrt { 1 3 / 8 }$  v0\n\nThe following information is used for questions 21 and 22.\n\nTwo stars orbit their common center of mass as shown in the diagram below. The masses of the two stars are 3M and M. The distance between the stars is d.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 20\n\nConsider a completely inelastic collision between two lumps of space goo. Lump 1 has mass m and originally moves directly north with a speed  $v _ 0$ . Lump 2 has mass  $3 m$  and originally moves directly east with speed v0/2. What is the final speed of the masses after the collision? Ignore gravity, and assume the two lumps stick together after the collision.\n\n $( A ) \\ 7 / 1 6 \\ \\ v _ { 0 }$  (B)  $\\sqrt { 5 } / 8$  v0 (C)  $\\sqrt { 1 3 } / 8$  v0 (D)  $5 / 8 \\ v _ 0$  (E)  $\\sqrt { 1 3 / 8 }$  v0\n\n[See attached problem image for exact equations and figures.]",
     "subject": "gravitation",
     "category": "theory",
     "difficulty": 3,
@@ -76587,7 +76587,7 @@
   },
   {
     "id": 2100,
-    "statement": "F=ma 2010 — Problem 15\n\nA small block moving with initial speed  $v _ { 0 }$  moves smoothly onto a sloped big block of mass  $M .$  After the small block reaches the height h on the slope, it slides down. Find the height h.\n\n $( A ) \\quad h = \\frac { v _ 0 ^ 2 } { 2 g }$   $( B ) \\quad h = \\frac { 1 } { g } \\frac { M v _ M ^ 2 } { m + M }$   $( C ) \\quad h = \\frac { 1 } { 2 g } \\frac { M v _ M ^ 2 } { m + M }$   $( D ) \\quad h = \\frac { 1 } { 2 g } \\frac { m v _ M ^ 2 } { m + M }$  (E) h = v g 0 2\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2010 — Problem 15\n\n[Shared context: The following figure is used for questions 15 and 16. M A small block of mass $m$ is moving on a horizontal table surface at initial speed $v _ { 0 } .$ It then moves smoothly onto a sloped big block of mass M. The big block can also move on the table surface. Assume that everything moves without friction.]\n\nA small block moving with initial speed  $v _ { 0 }$  moves smoothly onto a sloped big block of mass  $M .$  After the small block reaches the height h on the slope, it slides down. Find the height h.\n\n $( A ) \\quad h = \\frac { v _ 0 ^ 2 } { 2 g }$   $( B ) \\quad h = \\frac { 1 } { g } \\frac { M v _ M ^ 2 } { m + M }$   $( C ) \\quad h = \\frac { 1 } { 2 g } \\frac { M v _ M ^ 2 } { m + M }$   $( D ) \\quad h = \\frac { 1 } { 2 g } \\frac { m v _ M ^ 2 } { m + M }$  (E) h = v g 0 2\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -77419,7 +77419,7 @@
       "B": "21,000 Pa",
       "C": "6,700 Pa",
       "D": "210 Pa",
-      "E": "67 Pa The following information is used for questions 2 and 3. Three blocks of identical mass are placed on a frictionless table as shown. The center block is at rest, whereas the other two blocks are moving directly towards it at identical speeds v. The center block is initially closer to the left block than the right one. All motion takes place along a single horizontal line."
+      "E": "67 Pa"
     },
     "correct_option": "B",
     "numeric_answer": null,
@@ -79700,7 +79700,7 @@
   },
   {
     "id": 2176,
-    "statement": "F=ma 2017 — Problem 22\n\nThe fractional energy transfer is the absolute value of the final kinetic energy of M divided by the initial kinetic energy of m.\n\nIf the collision is perfectly elastic, under what condition will the fractional energy transfer between the two objects be a maximum?\n\n $( A ) \\ m / M \\ll 1$  (B) 0.5 < m/M < 1 (C) m = M  $( D ) \\ 1 < m / M < 2$  (E)  $m / M \\gg 1$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 22\n\n[Shared context: The following information applies to questions 20, 21, and 22. A particle of mass $m$ moving at speed $v _ { 0 }$ collides with a particle of mass $M$ which is originally at rest. The fractional momentum transfer f is the absolute value of the final momentum of M divided by the initial momentum of m.]\n\nThe fractional energy transfer is the absolute value of the final kinetic energy of M divided by the initial kinetic energy of m.\n\nIf the collision is perfectly elastic, under what condition will the fractional energy transfer between the two objects be a maximum?\n\n $( A ) \\ m / M \\ll 1$  (B) 0.5 < m/M < 1 (C) m = M  $( D ) \\ 1 < m / M < 2$  (E)  $m / M \\gg 1$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -82238,7 +82238,7 @@
   },
   {
     "id": 2247,
-    "statement": "F=ma 2009 — Problem 22\n\nDetermine the period of orbit for the star of mass 3M.\n\n $( A ) \\quad \\pi \\sqrt { \\frac { d ^ 3 } { G M } }$  (B)  $\\frac { 3 \\pi } { 4 } \\sqrt { \\frac { d ^ 3 } { G M } }$  (D)  $2 \\pi \\sqrt { \\frac { d ^ 3 } { G M } }$  (C) π q 3GM d3\n\n$$( E ) \\quad \\frac { \\pi } { 4 } \\sqrt { \\frac { d ^ 3 } { G M } }$$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 22\n\n[Shared context: The following information is used for questions 21 and 22. Two stars orbit their common center of mass as shown in the diagram below. The masses of the two stars are 3M and M. The distance between the stars is d.]\n\nDetermine the period of orbit for the star of mass 3M.\n\n $( A ) \\quad \\pi \\sqrt { \\frac { d ^ 3 } { G M } }$  (B)  $\\frac { 3 \\pi } { 4 } \\sqrt { \\frac { d ^ 3 } { G M } }$  (D)  $2 \\pi \\sqrt { \\frac { d ^ 3 } { G M } }$  (C) π q 3GM d3\n\n$$( E ) \\quad \\frac { \\pi } { 4 } \\sqrt { \\frac { d ^ 3 } { G M } }$$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "gravitation",
     "category": "theory",
     "difficulty": 3,
@@ -87196,7 +87196,7 @@
   },
   {
     "id": 2392,
-    "statement": "F=ma 2014 — Problem 24\n\nThe astronaut in the previous situation is now moving at 10 m/s (as measured in a certain frame of reference). She wishes to fire the launcher so that her velocity turns through as large an angle as possible (in this frame of reference). What is this maximum angle? (Hint: a diagram may be useful.)\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2014 — Problem 24\n\n[Shared context: The following information applies to questions 23 and 24 A 100 kg astronaut carries a launcher loaded with a 10 kg bowling ball; the launcher and the astronaut’s spacesuit have negligible mass. The astronaut discovers that firing the launcher results in the ball moving away from her at a relative speed of 50 m/s.]\n\nThe astronaut in the previous situation is now moving at 10 m/s (as measured in a certain frame of reference). She wishes to fire the launcher so that her velocity turns through as large an angle as possible (in this frame of reference). What is this maximum angle? (Hint: a diagram may be useful.)\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -89209,7 +89209,7 @@
   },
   {
     "id": 2448,
-    "statement": "F=ma 2017 — Problem 15\n\nWhich of the following four objects, each a uniform solid sphere released from rest, would have the largest speed after the center of mass has moved through a vertical distance h?\n\n(A) A uniform solid sphere (B) A uniform solid disk (C) A hollow spherical shell (D) A hoop (E) All objects would have the same acceleration. (A) A sphere of mass M and radius R. (B) A sphere of mass  $2 M$  and radius  $\\frac { 1 } { 9 } R$ . (C) A sphere of mass M/2 and radius 2R. (D) A sphere of mass 3M and radius 3R. (E) All objects would have the same speed.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 15\n\n[Shared context: The following information applies to questions 14 and 15. An object starting from rest can roll without slipping down an incline.]\n\nWhich of the following four objects, each a uniform solid sphere released from rest, would have the largest speed after the center of mass has moved through a vertical distance h?\n\n(A) A uniform solid sphere (B) A uniform solid disk (C) A hollow spherical shell (D) A hoop (E) All objects would have the same acceleration. (A) A sphere of mass M and radius R. (B) A sphere of mass  $2 M$  and radius  $\\frac { 1 } { 9 } R$ . (C) A sphere of mass M/2 and radius 2R. (D) A sphere of mass 3M and radius 3R. (E) All objects would have the same speed.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -89960,7 +89960,7 @@
   },
   {
     "id": 2468,
-    "statement": "F=ma 2013 — Problem 24\n\nFind the maximum extension of the bungee cord h.\n\n $( A ) \\ h = \\frac { 1 } { 2 } H$  (B)  $h = \\frac { 1 } { 4 } H$   $( C ) \\ h = \\frac { 1 } { 5 } H$   $( D ) \\ h = \\frac { 2 } { 5 } H$   $( E ) \\ h = \\frac { 1 } { 8 } H$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 24\n\n[Shared context: The following information applies to questions 23 and 24 A man with mass m jumps off of a high bridge with a bungee cord attached to his ankles. The man falls through a maximum distance H at which point the bungee cord brings him to a momentary rest before he bounces back up. The bungee cord is perfectly elastic, obeying Hooke’s force law with a spring constant k, and stretches from an original length of $L _ { 0 }$ to a final length $L = L _ { 0 } + h$ . The maximum tension in the Bungee cord is four times the weight of the man.]\n\nFind the maximum extension of the bungee cord h.\n\n $( A ) \\ h = \\frac { 1 } { 2 } H$  (B)  $h = \\frac { 1 } { 4 } H$   $( C ) \\ h = \\frac { 1 } { 5 } H$   $( D ) \\ h = \\frac { 2 } { 5 } H$   $( E ) \\ h = \\frac { 1 } { 8 } H$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -90088,7 +90088,7 @@
   },
   {
     "id": 2472,
-    "statement": "F=ma 2017 — Problem 8\n\nThe minimum power required from the engine to keep the train traveling at a constant speed v is\n\n(A) 0 (B) Mgv\n\n $( C ) \\quad \\frac { 1 } { 2 } M v ^ 2$   $( D ) \\quad \\frac { 1 } { 2 } \\rho v ^ 2$  (E)  $\\rho v ^ 2$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 8\n\n[Shared context: The following information applies to questions 7 and 8. A train, originally of mass M, is traveling on a frictionless straight horizontal track with constant speed $v$ . Snow starts to fall vertically and sticks to the train at a rate of $\\rho ,$ where $\\rho$ has units of kilograms per second. The train’s engine keeps the train moving at constant speed v as snow accumulates on the train.]\n\nThe minimum power required from the engine to keep the train traveling at a constant speed v is\n\n(A) 0 (B) Mgv\n\n $( C ) \\quad \\frac { 1 } { 2 } M v ^ 2$   $( D ) \\quad \\frac { 1 } { 2 } \\rho v ^ 2$  (E)  $\\rho v ^ 2$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -92374,7 +92374,7 @@
   },
   {
     "id": 2530,
-    "statement": "F=ma 2011 — Problem 20\n\nWhat is the maximum distance between the particle and the origin?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 20\n\n[Shared context: Questions 19 and 20 refer to the following information ## A particle of mass 2.00 kg moves under a force given by $$\\vec { \\mathbf { F } } = - ( 8 . 0 0 \\text { N / m } ) ( x \\hat { \\mathbf { r } } + y \\hat { \\mathbf { j } } )$$ where $\\mathbf { i }$ and $\\mathbf { j }$ are unit vectors in the $x$ and $y$ directions. The particle is placed at the origin with an initial velocity $\\vec { \\mathbf { v } } = ( 3 . 0 0 \\mathrm { ~ m / s } ) \\hat { \\mathbf { i } } + ( 4 . 0 0 \\mathrm { ~ m / s } ) \\mathbf { j } .$]\n\nWhat is the maximum distance between the particle and the origin?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 3,
@@ -92887,7 +92887,7 @@
   },
   {
     "id": 2545,
-    "statement": "F=ma 2008 — Problem 9\n\nA ball of mass  $m _ 1$  travels along the x-axis in the positive direction with an initial speed of  $v _ 0$ . It collides with a ball of mass  $m _ { 2 }$  that is originally at rest. After the collision, the ball of mass  $m _ { 1 }$  has velocity  $v _ { 1 x } \\hat { x } + v _ { 1 y } \\hat { y }$  and the ball of mass  $m _ { 2 }$  has velocity  $v _ { 2 x } \\hat { x } + v _ { 2 y } \\hat { y } .$\n\nConsider the following five statements:\n\nI) 0 = m1v1x + m1v2x\n\n$$\\Pi ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 y } + m _ { 2 } v _ { 2 y }\n\\mathrm { I I I } ) \\quad 0 = m _ { 1 } v _ { 1 y } + m _ { 2 } v _ { 2 y }\n\\mathrm { I V } ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 x } + m _ { 1 } v _ { 1 y }\n\\mathrm { V } ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 x } + m _ { 2 } v _ { 2 x }$$\n\nOf these five statements, the system must satisfy\n\n(a) I and II (b) III and V (c) II and V (d) III and IV (e) I and III\nThe following information applies to the next two problems\n\nAn experiment consists of pulling a heavy wooden block across a level surface with a spring force meter. The constant force for each try is recorded, as is the acceleration of the block. The data are shown below.\n\n| Force F in Newtons               | 3.05  | 3.45  | 4.05  | 4.45  | 5.05  |\n\n| acceleration a in meters/second2 | 0.095 | 0.205 | 0.295 | 0.405 | 0.495 |\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2008 — Problem 9\n\nA ball of mass  $m _ 1$  travels along the x-axis in the positive direction with an initial speed of  $v _ 0$ . It collides with a ball of mass  $m _ { 2 }$  that is originally at rest. After the collision, the ball of mass  $m _ { 1 }$  has velocity  $v _ { 1 x } \\hat { x } + v _ { 1 y } \\hat { y }$  and the ball of mass  $m _ { 2 }$  has velocity  $v _ { 2 x } \\hat { x } + v _ { 2 y } \\hat { y } .$\n\nConsider the following five statements:\n\nI) 0 = m1v1x + m1v2x\n\n$$\\Pi ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 y } + m _ { 2 } v _ { 2 y }\n\\mathrm { I I I } ) \\quad 0 = m _ { 1 } v _ { 1 y } + m _ { 2 } v _ { 2 y }\n\\mathrm { I V } ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 x } + m _ { 1 } v _ { 1 y }\n\\mathrm { V } ) \\quad m _ { 1 } v _ { 0 } = m _ { 1 } v _ { 1 x } + m _ { 2 } v _ { 2 x }$$\n\nOf these five statements, the system must satisfy\n\n(a) I and II (b) III and V (c) II and V (d) III and IV (e) I and III\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -92963,7 +92963,7 @@
   },
   {
     "id": 2547,
-    "statement": "F=ma 2013 — Problem 9\n\nWhich of the following expressions is equal the initial momentum of the truck (i.e. the momentum before the driver starts braking)?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 9\n\n[Shared context: The following information applies to questions 8 and 9 A truck is initially moving at velocity v. The driver presses the brake in order to slow the truck to a stop. The brake applies a constant force F to the truck. The truck rolls a distance x before coming to a stop, and the time it takes to stop is t.]\n\nWhich of the following expressions is equal the initial momentum of the truck (i.e. the momentum before the driver starts braking)?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -94334,7 +94334,7 @@
   },
   {
     "id": 2584,
-    "statement": "F=ma 2013 — Problem 23\n\nDetermine the spring constant k.\n\n$$( A ) \\ k = \\frac { m g } { h }\n( B ) \\ k = \\frac { 2 m g } { h }\n( C ) \\ k = \\frac { m g } { H }\n( D ) \\ k = \\frac { 4 m g } { H }\n( E ) \\ k = \\frac { 8 m g } { H }$$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 23\n\n[Shared context: The following information applies to questions 23 and 24 A man with mass m jumps off of a high bridge with a bungee cord attached to his ankles. The man falls through a maximum distance H at which point the bungee cord brings him to a momentary rest before he bounces back up. The bungee cord is perfectly elastic, obeying Hooke’s force law with a spring constant k, and stretches from an original length of $L _ { 0 }$ to a final length $L = L _ { 0 } + h$ . The maximum tension in the Bungee cord is four times the weight of the man.]\n\nDetermine the spring constant k.\n\n$$( A ) \\ k = \\frac { m g } { h }\n( B ) \\ k = \\frac { 2 m g } { h }\n( C ) \\ k = \\frac { m g } { H }\n( D ) \\ k = \\frac { 4 m g } { H }\n( E ) \\ k = \\frac { 8 m g } { H }$$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "shm",
     "category": "theory",
     "difficulty": 3,
@@ -94710,7 +94710,7 @@
   },
   {
     "id": 2594,
-    "statement": "F=ma 2013 — Problem 6\n\nHow tall is the building?\n\n(A) At all times between 2 s and 4 s (B) At 4 s only (C) At all times between 4 s and 22 s (D) At 22 s only (E) At all times between 22 s and 24 s (A) 50 m (B) 80 m (C) 100 m (D) 150 m (E) 400 m\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2013 — Problem 6\n\n[Shared context: The following information applies to questions 5 and 6 A student steps onto a stationary elevator and stands on a bathroom scale. The elevator then travels from the top of the building to the bottom. The student records the reading on the scale as a function of time. 120 Scale reading (kg) | 10 | 12 | 14 | 16 | 18 | 20 | 22 | 24 | 26 | | Time (s) | | | | | | | | |]\n\nHow tall is the building?\n\n(A) At all times between 2 s and 4 s (B) At 4 s only (C) At all times between 4 s and 22 s (D) At 22 s only (E) At all times between 22 s and 24 s (A) 50 m (B) 80 m (C) 100 m (D) 150 m (E) 400 m\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -94908,7 +94908,7 @@
   },
   {
     "id": 2600,
-    "statement": "F=ma 2019 Exam B — Problem 17\n\nWould the answer to the previous question, namely the amount of time to return to the starting position, be the same for a uniform disk with the same coefficient of friction launched with the same initial conditions?\n\n(A) Yes. (B) No, because the torque due to friction is larger for the hoop. (C) No, because the disk never returns to its starting position. (D) No, because the disk stops slipping too soon. (E) There is not enough information to decide.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2019 Exam B — Problem 17\n\n[Shared context: The following information applies to 16 and 17. A hoop of radius $r$ is launched to the right at initial speed $v _ { 0 }$ at ground-level. As it is launched, it is also spun counterclockwise at angular velocity 3v0/r. The coefficient of kinetic friction between the ground and the hoop is $\\mu _ k$ .]\n\nWould the answer to the previous question, namely the amount of time to return to the starting position, be the same for a uniform disk with the same coefficient of friction launched with the same initial conditions?\n\n(A) Yes. (B) No, because the torque due to friction is larger for the hoop. (C) No, because the disk never returns to its starting position. (D) No, because the disk stops slipping too soon. (E) There is not enough information to decide.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -95080,7 +95080,7 @@
   },
   {
     "id": 2605,
-    "statement": "F=ma 2011 — Problem 16\n\nWhat magnitude force does Jonathan need to exert on the physics book to keep the rope from slipping?\n\n(A) Mg (B)  $\\mu _ k M g$   $( C ) \\ \\mu _ k M g / \\mu _ s$  (D)  $( \\mu _ s + \\mu _ k ) M g$  (E)  $M g / \\mu _ s$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 16\n\n[Shared context: Questions 16 and 17 refer to the information and diagram below. Jonathan is using a rope to lift a box with Becky in it; the box is hanging off the side of a bridge, Jonathan is on top. A rope is hooked up from the box and passes a fixed railing; Jonathan holds the box up by pressing the rope against the railing with a massless, frictionless physics textbook. The static friction coefficient between the rope and railing is $\\mu _ { s }$ ; the kinetic friction coefficient between the rope and railing is $\\mu _ k < \\mu _ s$ ; the mass of the box and Becky combined is M; and the initial height of the bottom of the box above the ground is h. Assume a massless rope.]\n\nWhat magnitude force does Jonathan need to exert on the physics book to keep the rope from slipping?\n\n(A) Mg (B)  $\\mu _ k M g$   $( C ) \\ \\mu _ k M g / \\mu _ s$  (D)  $( \\mu _ s + \\mu _ k ) M g$  (E)  $M g / \\mu _ s$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -95834,7 +95834,7 @@
   },
   {
     "id": 2627,
-    "statement": "F=ma 2011 — Problem 17\n\nJonathan applies a normal force that is just enough to keep the rope from slipping. Becky makes a small jump, barely leaving contact with the floor of the box. Upon landing on the box, the force of the impact causes the rope to start slipping from Jonathan’s hand. At what speed does the box smash into the ground? Assume Jonathan’s normal force does not change.\n\n $( A ) \\ \\sqrt { 2 g H } ( \\mu _ k / \\mu _ s )$   $( B ) \\sqrt { 2 g H } ( 1 - \\mu _ k / \\mu _ s )$   $( C ) \\ \\sqrt { 2 g H } \\sqrt { \\mu _ k / \\mu _ s }$   $( D ) \\sqrt { 2 g H } \\sqrt { ( 1 - \\mu _ k / \\mu _ s ) }$  (E)  $\\sqrt { 2 g H } ( \\mu _ s - \\mu _ k )$\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 17\n\n[Shared context: Questions 16 and 17 refer to the information and diagram below. Jonathan is using a rope to lift a box with Becky in it; the box is hanging off the side of a bridge, Jonathan is on top. A rope is hooked up from the box and passes a fixed railing; Jonathan holds the box up by pressing the rope against the railing with a massless, frictionless physics textbook. The static friction coefficient between the rope and railing is $\\mu _ { s }$ ; the kinetic friction coefficient between the rope and railing is $\\mu _ k < \\mu _ s$ ; the mass of the box and Becky combined is M; and the initial height of the bottom of the box above the ground is h. Assume a massless rope.]\n\nJonathan applies a normal force that is just enough to keep the rope from slipping. Becky makes a small jump, barely leaving contact with the floor of the box. Upon landing on the box, the force of the impact causes the rope to start slipping from Jonathan’s hand. At what speed does the box smash into the ground? Assume Jonathan’s normal force does not change.\n\n $( A ) \\ \\sqrt { 2 g H } ( \\mu _ k / \\mu _ s )$   $( B ) \\sqrt { 2 g H } ( 1 - \\mu _ k / \\mu _ s )$   $( C ) \\ \\sqrt { 2 g H } \\sqrt { \\mu _ k / \\mu _ s }$   $( D ) \\sqrt { 2 g H } \\sqrt { ( 1 - \\mu _ k / \\mu _ s ) }$  (E)  $\\sqrt { 2 g H } ( \\mu _ s - \\mu _ k )$\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -96309,7 +96309,7 @@
   },
   {
     "id": 2640,
-    "statement": "F=ma 2017 — Problem 12\n\nIn order for the rod not to rotate after the collision, the second sphere should have a mass M given by\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2017 — Problem 12\n\n[Shared context: The following information applies to questions 11 and 12. A small hard solid sphere of mass m and negligible radius is connected to a thin rod of length L and mass 2m. A second small hard solid sphere, of mass M and negligible radius, is fired perpendicularly at the rod at a distance h above the sphere attached to the rod, and sticks to it.]\n\nIn order for the rod not to rotate after the collision, the second sphere should have a mass M given by\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 2,
@@ -98144,7 +98144,7 @@
   },
   {
     "id": 2694,
-    "statement": "F=ma 2011 — Problem 2\n\nRank the magnitudes of the average acceleration during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2011 — Problem 2\n\n[Shared context: Questions 2 to 4 refer to the three graphs below which show velocity of three objects as a function of time. Each object is moving only in one dimension. velocity (m/s) velocity (m/s) velocity (m/s) ---------------- ------------ ---------------- ----------- --- ---- ---------------- --- ------------ ---------- --- ---- 4 time (s) 2 4 6 8 10 0 2 4 6 8 10 time (s) time (s) Object I Object II Object III]\n\nRank the magnitudes of the average acceleration during the ten second interval.\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -98361,7 +98361,7 @@
       "B": "0.03 N",
       "C": "0.2 N",
       "D": "0.3 N",
-      "E": "2 N ## The following information applies to 16 and 17. A hoop of radius $r$ is launched to the right at initial speed $v _ { 0 }$ at ground-level. As it is launched, it is also spun counterclockwise at angular velocity 3v0/r. The coefficient of kinetic friction between the ground and the hoop is $\\mu _ k$ ."
+      "E": "2 N ##"
     },
     "correct_option": "D",
     "numeric_answer": null,
@@ -98542,7 +98542,7 @@
   },
   {
     "id": 2704,
-    "statement": "F=ma 2015 — Problem 7\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2015 — Problem 7\n\n[Shared context: The following information applies to questions 7 and 8 Cart A m v0 Cart B 3m Cart C 9m ----- ---------- ---- ----------- ----------- 0 m 1 m 2 m Carts A, B, and C are on a long horizontal frictionless track. The masses of the carts are m, 3m, and 9m. Originally cart B is at rest at the 1.0 meter mark and cart C is at rest on the 2.0 meter mark. Cart A is originally at the zero meter mark moving toward the cart B at a speed of v0.]\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -99755,7 +99755,7 @@
   },
   {
     "id": 2737,
-    "statement": "F=ma 2009 — Problem 2\n\nSuppose that all collisions are instantaneous and perfectly elastic. After a long time, which of the following is true?\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 2\n\n[Shared context: The following information is used for questions 2 and 3. Three blocks of identical mass are placed on a frictionless table as shown. The center block is at rest, whereas the other two blocks are moving directly towards it at identical speeds v. The center block is initially closer to the left block than the right one. All motion takes place along a single horizontal line.]\n\nSuppose that all collisions are instantaneous and perfectly elastic. After a long time, which of the following is true?\n\n[See attached problem image for exact equations and figures.]",
     "subject": "mechanics",
     "category": "theory",
     "difficulty": 1,
@@ -102514,7 +102514,7 @@
   },
   {
     "id": 2815,
-    "statement": "F=ma 2009 — Problem 21\n\nWhat is the value of the gravitational potential energy of the two star system?\n\n $( A ) \\quad - \\frac { G M ^ 2 } { d }$  (B) 3GM2 d  $( C ) \\quad - \\frac { G M ^ 2 } { d ^ 2 }$  (D) −3GM2 d (E) − 3GM2 d2\n\n[See attached problem image for exact equations and figures.]",
+    "statement": "F=ma 2009 — Problem 21\n\n[Shared context: The following information is used for questions 21 and 22. Two stars orbit their common center of mass as shown in the diagram below. The masses of the two stars are 3M and M. The distance between the stars is d.]\n\nWhat is the value of the gravitational potential energy of the two star system?\n\n $( A ) \\quad - \\frac { G M ^ 2 } { d }$  (B) 3GM2 d  $( C ) \\quad - \\frac { G M ^ 2 } { d ^ 2 }$  (D) −3GM2 d (E) − 3GM2 d2\n\n[See attached problem image for exact equations and figures.]",
     "subject": "gravitation",
     "category": "theory",
     "difficulty": 3,
