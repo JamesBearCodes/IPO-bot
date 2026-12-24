@@ -10,13 +10,16 @@ Type these in any channel where the bot can read messages:
 
 ```
 !daily          open today's curated problem
-!search         a random problem you haven't solved yet
+!search         a random unsolved theory problem
+!experiment     a random unsolved experimental problem
 !problem 12     open Problem #12
 !mark 12 todo   save it to your To-Do list
 !help           the full command list
 ```
 
 Every command works with `!` and most also exist as `/` slash commands with the same name (autocomplete included). `!help <command>` explains one command in detail, e.g. `!help search`.
+
+The bank currently holds **2,851 problems** across **23 olympiad sources** (including NSEP, F=ma, Fyziklani, IPhO, NBPhO, USAPhO, APhO, CPhO, INPhO, BPhO, PanPhO, EuPhO, WoPhO, IZhO, and more): **2,691 theory** and **160 experimental** problems (`1,750` subjective, `992` MCQ, `109` multi-part with `586` subparts).
 
 ---
 
@@ -25,8 +28,9 @@ Every command works with `!` and most also exist as `/` slash commands with the 
 | Command | What it does |
 |---|---|
 | `!problem <id>` | Open an exact problem by its number |
-| `!search [d1] [d2] [topic]` | Random **unsolved** problem in a difficulty range (D1-D10) and optional topic |
-| `!cproblem [d1 d2] [rating] [topic]` | Random problem filtered by the community's median rating (1-10) |
+| `!search [d1] [d2] [topic]` | Random **unsolved theory** problem in a difficulty range (D1-D10) and optional topic |
+| `!experiment [d1] [d2] [topic]` | Random **unsolved experimental** problem (`experimental` / `exp` aliases) |
+| `!cproblem [d1 d2] [rating] [topic]` | Random **theory** problem filtered by the community's median rating (1-10) |
 | `!problems [topic] [page]` | Browse the bank, 10 per page (`/problems` adds type, difficulty, source and keyword filters) |
 | `!source <name> [num]` | Find problems from a source, e.g. `!source Irodov 1.19` |
 | `!sources` | List all approved source names |
@@ -58,24 +62,30 @@ Every problem arrives as an embed with buttons underneath:
 | Button | What it does |
 |---|---|
 | **Hint** | Reveals hints one at a time (up to 3). Hints are public and counted on your profile |
-| **Submit Answer** | Opens a box to type your answer |
-| **View Solution** | The official solution. Locked until you solve the problem or view every available hint, and **once viewed you can no longer submit an answer for that problem** |
+| **Submit Answer** | Opens a box to type your answer (automatically hidden on proof/derivation problems and disabled on proof subparts) |
+| **View Solution** | The official solution — sends **both** the written solution card and attached diagram image when available. Locked until you solve the problem or view every available hint, and **once viewed you can no longer submit an answer for that problem** |
 | **Stats** | Attempts, solve rate, hints revealed, community rating |
 | **Report** | Flag a typo, wrong answer or formatting issue to the problem fixers |
 | **Bookmark** | Save or unsave the problem |
-| **Mark Solved** | Mark as solved yourself (unlocks rating, hides it from `!search`) |
+| **Mark Solved** | Mark as solved yourself (unlocks rating, hides it from `!search` and `!experiment`) |
 | **To-Do** | Add to your to-do queue |
 | **Rate** | Rate 1-10 (only after solving) |
 | **Next Unsolved** | Jump to another unsolved problem around the same difficulty |
 
+### Multi-part problems
+
+Interactive multi-part problems (`109` in the bank, `586` subparts) add a **part selector dropdown** plus **Previous / Next / Overview** buttons. You can inspect hints, submit answers, run self-checks, and unlock solutions **per subpart**. Proof subparts automatically disable the submit button.
+
 ### How answers are checked
 
-- **MCQ**: letters `A-D`, single or multiple, e.g. `A`, `ABC` or `A, C`.
+- **MCQ**: letters `A-D` (or `A-E` on MCQ subparts), single or multiple, e.g. `A`, `ABC` or `A, C`.
 - **Numerical**: any equivalent number, with or without units. `120` matches `120 m`; `1.2 km` matches `1200 m`; `0.5`, `1/2` and `\frac{1}{2}` are all equal.
-- **Subjective**: the bot tries exact match, unit-aware comparison (`pint`) and (if enabled) symbolic equivalence (`sympy`). If nothing matches, you get a **self-check** prompt with the official answer spoilered and "I Got It Right / I Missed It" buttons; only you can press them.
-- **Multi-part**: answers like `(a) 5 s, (b) 62.5 m` are split and checked part by part; submit all parts.
+- **Subjective**: the bot tries exact match, unit-aware comparison (`pint`) and symbolic equivalence (`sympy`). If nothing matches, you get a **self-check** prompt with the official answer spoilered and "I Got It Right / I Missed It" buttons; only you can press them.
+- **Proof / derivation**: `Submit Answer` (or `Submit Part`) is hidden/disabled automatically; use **Mark Solved** when done and **View Solution** to check your work.
+- **Multi-part**: submit subpart-by-subpart using the dropdown selector, or formatted as `(a) 5 s, (b) 62.5 m` for non-split text problems.
+- **Image-only problems**: when a problem's statement is just an attached exam image, the bot skips generating a redundant dark text card so the original image is shown directly.
 
-A correct answer is recorded immediately. Solved problems are skipped by `!search` and `!mock`.
+A correct answer is recorded immediately. Solved problems are skipped by `!search`, `!experiment`, and `!mock`.
 
 ---
 

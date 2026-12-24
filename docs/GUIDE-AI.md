@@ -8,7 +8,7 @@ A single-file reference for AI agents and LLM assistants that write problems for
 
 ## 1. The bot in one paragraph
 
-An async Discord bot (`discord.py` 2.4+) for NSEP physics preparation, backed by SQLite (`aiosqlite`, WAL mode) and organized in four cogs: `problems` (browsing, answering, submission and verification, curation), `duel` (1v1 Elo matches in arena channels), `admin` (reports, tickets, sources, import/export, maintenance) and `profile` (Elo, leaderboard). Problems are typed `subjective`, `mcq` or `numerical`, carry a D1-D10 difficulty, one or more sources, up to 3 hints and optional images. Answers are graded automatically (unit-aware, 2% tolerance by default, optional symbolic check with SymPy). LaTeX is rendered to PNG with Matplotlib, so problem text should be standard LaTeX.
+An async Discord bot (`discord.py` 2.4+) for Physics Olympiad preparation (currently **2,851 problems** across **23 sources**: 2,691 `theory` and 160 `experimental`), backed by SQLite (`aiosqlite`, WAL mode) and organized in four cogs: `problems` (browsing, interactive multi-part navigation, answering, submission and verification, curation), `duel` (1v1 Elo matches in arena channels), `admin` (reports, tickets, sources, import/export, maintenance) and `profile` (Elo, leaderboard). Problems are typed `subjective`, `mcq`, `numerical`, or `multipart`, carry a D1-D10 difficulty, a `category` (`theory` or `experimental`), one or more sources, up to 3 hints and optional images. Answers are graded automatically (unit-aware, 2% tolerance by default, symbolic check with SymPy `>=1.12`). LaTeX is rendered to PNG with Matplotlib (supporting nested `tabular` inside-out parsing, layout-macro stripping, and per-span fallback).
 
 ## 2. How problems enter the bot
 
@@ -28,8 +28,27 @@ The modal and text routes collect the same data as the JSON fields below, but on
 {
   "statement": "Required. Problem text, LaTeX allowed. Alias: latex_text.",
   "subject": "Required-ish. Canonical topic (defaults to mechanics on import).",
+  "category": "theory | experimental (defaults to theory)",
   "difficulty": 5,
-  "problem_type": "subjective | mcq | numerical",
+  "problem_type": "subjective | mcq | numerical | multipart",
+  "is_multipart": false,
+  "parts": [
+    {
+      "label": "(a)",
+      "statement": "Subpart statement text",
+      "problem_type": "subjective | mcq | numerical",
+      "final_answer": "Subpart canonical answer (blank for proof subpart)",
+      "official_solution": "Optional subpart solution",
+      "options": {"A": "...", "B": "...", "C": "...", "D": "..."},
+      "correct_option": "A, B",
+      "numeric_answer": 9.81,
+      "numeric_tolerance": 0.02,
+      "numeric_unit": "m/s^2",
+      "hints": ["Subpart hint 1"],
+      "image_url": null,
+      "solution_image_url": null
+    }
+  ],
   "final_answer": "Canonical answer string. Alias: answer_latex.",
   "official_solution": "Optional. Full derivation shown by the View Solution button.",
   "options": {"A": "...", "B": "...", "C": "...", "D": "..."},
@@ -59,12 +78,15 @@ A file is a JSON array of these objects: `[ {...}, {...} ]`. A single object als
 | `id` | int >= 1 | Optional | Used only if that ID is free; otherwise the next ID is assigned. Never rely on it for new problems. |
 | `statement` (or `latex_text`) | string | **Yes** | The problem text. Duplicate statements are rejected by daily curation. |
 | `subject` | string | Recommended | One canonical topic (section 5). Unknown values are stored as-is and break topic filters. |
-| `difficulty` | int 1-10 | **Yes** | Clamped to 1..10 on import; D1 = introductory, D10 = IPhO-level. |
-| `problem_type` | string | Yes | `subjective` (default), `mcq` or `numerical`. Anything else becomes `subjective`. |
-| `final_answer` (or `answer_latex`) | string | Yes for graded problems | Leave blank for proof/derivation problems. |
-| `official_solution` | string | Optional | Shown on request; viewing it locks further submissions by that user. |
-| `options` | object or array | MCQ only | Exactly 4 entries, keys A-D (dict) or 4 strings (array). |
-| `correct_option` | string | MCQ only | Letters A-D, single or multiple (`A`, `ABC`, `A, B, C`). |
+| `category` | string | Optional | `theory` (default, returned by `!search` / `!cproblem`) or `experimental` (returned by `!experiment`). |
+| `difficulty` | int 1-10 | **Yes** | Clamped to 1..10 on import; D1 = NSEP easy / F=ma Q1-8, D10 = killer IPhO / APhO / TST level. |
+| `problem_type` | string | Yes | `subjective` (default), `mcq`, `numerical`, or `multipart`. Anything else becomes `subjective`. |
+| `is_multipart` | bool | Optional | True when `parts` is populated; enables interactive subpart navigation. |
+| `parts` | list of objects | Multipart only | Ordered subparts (`label`, `statement`, `problem_type` in `subjective\|numerical\|mcq`, answer/options/numeric fields, `official_solution`, `hints`, optional image URLs). MCQ subparts accept 4 or 5 options (`A`-`E`). |
+| `final_answer` (or `answer_latex`) | string | Yes for graded problems | Leave blank for proof/derivation problems (hides `Submit Answer`). |
+| `official_solution` | string | Optional | Shown on request alongside `solution_image_url` when both exist; viewing it locks further submissions. |
+| `options` | object or array | MCQ only | 4 entries (top-level MCQ) or 4-5 entries (MCQ subpart), keys A-E or list of strings. |
+| `correct_option` | string | MCQ only | Letters A-D (or A-E for subparts), single or multiple (`A`, `ABC`, `A, B, C`). |
 | `numeric_answer` | float | Numerical | The expected value. |
 | `numeric_tolerance` | float >= 0 | Numerical | Absolute tolerance. Default grading tolerance is 2% when absent. |
 | `numeric_unit` | string | Numerical | Unit for display, e.g. `m/s`, `J`, `Pa`. |
@@ -99,7 +121,12 @@ Canonical name, then accepted aliases (same values everywhere: commands, JSON, `
 - Unit-aware: `1.2 km` matches `1200 m`; a bare `120` matches `120 m` (implicit units rule).
 - Fractions equivalent: `0.5`, `1/2` and `\frac{1}{2}` all match.
 - Multi-part: label parts `(a) 5 s, (b) 62.5 m`. The submitted answer must have the same number of parts.
-- Proof problems: blank answer; users use Mark Solved instead.
+### Proof / derivation
+- Blank `final_answer` (or proof subpart); the bot hides `Submit Answer` / disables `Submit Part` automatically, and users use **Mark Solved** and **View Solution**.
+
+### Interactive Multi-part (`problem_type: "multipart"`, `is_multipart: true`)
+- Include an ordered `parts` array; each subpart uses `label` (`(a)`, `(b)`, ...), `statement`, `problem_type` (`subjective`, `numerical`, or `mcq`), its own answer/options/numeric fields, optional `official_solution`, `hints`, and optional image URLs.
+- Users navigate subparts with an interactive dropdown, Previous/Next/Overview buttons, and per-part Hint/Submit/Solution/Self-Check controls.
 
 ### MCQ
 - Four options, correct letters from A-D, single or multiple: `A`, `AB`, `A, C`.

@@ -26,12 +26,13 @@ Two ways to publish a new daily problem. The day number is always assigned autom
 /daily_problem_curate file:problem.json
 ```
 
-Upload exactly **one** problem object (no `id` field: it must be brand new). Fields accepted: `statement`/`latex_text`, `subject`/`topic`, `difficulty`, `problem_type`, optional `final_answer`, `official_solution`, `hints`, `options`, `correct_option`, `numeric_*`, `image_url`, `solution_image_url`, `sources`/`source`/`source_problem`.
+Upload exactly **one** problem object (no `id` field: it must be brand new). Fields accepted: `statement`/`latex_text`, `subject`/`topic`, `category` (`theory` or `experimental`), `difficulty`, `problem_type` (`subjective`, `numerical`, `mcq`, or `multipart`), `is_multipart`, `parts` (ordered subpart objects for multi-part problems), optional `final_answer`, `official_solution`, `hints`, `options`, `correct_option`, `numeric_*`, `image_url`, `solution_image_url`, `sources`/`source`/`source_problem`.
 
 ```json
 {
   "statement": "A uniform rod of length L rotates about one end. Find its period for small oscillations.",
   "subject": "shm",
+  "category": "theory",
   "difficulty": 4,
   "problem_type": "subjective",
   "final_answer": "2\\pi\\sqrt{2L/3g}",
@@ -121,11 +122,14 @@ Imported problems keep their file `id` when the ID is free, otherwise get the ne
 
 ## 6. Quality checklist before publishing
 
-- [ ] Statement renders: check the preview in `#verifiers` or `#daily` (LaTeX image generated)
-- [ ] Difficulty honest on D1-D10 (D1 introductory → D10 IPhO level)
-- [ ] Answer is in a form the grader accepts: same units, or a bare number when the official answer carries units
-- [ ] Multi-part answers list every part, e.g. `(a) 5 s, (b) 62.5 m`
+- [ ] Statement renders cleanly (check the preview in `#verifiers` or `#daily` — nested tables and LaTeX are rendered to PNG)
+- [ ] `category` set accurately (`theory` for `!search`, `experimental` for `!experiment`)
+- [ ] Difficulty honest on D1-D10 (D1 NSEP easy / F=ma Q1-8 → D10 killer IPhO / APhO / TST)
+- [ ] Answer is in a form the grader accepts (leave blank for proof/derivation problems so submit buttons hide automatically)
+- [ ] Multi-part problems use `problem_type: "multipart"` with an ordered `parts` array (or label parts `(a) 5 s, (b) 62.5 m`)
 - [ ] Source is approved and the problem number is correct (no duplicates)
 - [ ] Hints don't reveal the final answer
-- [ ] Solution actually derives the answer
-- [ ] No leftover `$` delimiters around `~, ` TEXit blocks (the bot renders images itself, so plain LaTeX is fine)
+- [ ] Solution actually derives the answer (when both written solution and `solution_image_url` exist, **View Solution** sends both)
+- [ ] No leftover broken tabular/layout macros or unmatched `$` delimiters
+
+Current bank snapshot: **2,851 problems** across **23 olympiad sources** (`2,691` theory, `160` experimental; `109` multi-part problems with `586` subparts).

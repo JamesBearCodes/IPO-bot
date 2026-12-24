@@ -15,7 +15,7 @@ For server administrators and verifiers: deploying the bot, configuring channels
 ### Configure `.env`
 
 ```env
-DISCORD_BOT_TOKEN=<your bot token>
+DISCORD_BOT_TOKEN=<your bot token>   # DISCORD_TOKEN also works
 GUILD_ID=<your server id>
 ```
 
@@ -45,7 +45,7 @@ pip install -r requirements.txt
 python bot.py
 ```
 
-Slash commands sync on startup only when their signatures changed (a hash is cached in `temp/`). If you edit commands while `SYNC_COMMANDS_ON_STARTUP=false`, no sync happens; set it to `true` once.
+`requirements.txt` includes `sympy>=1.12` for symbolic grading. On startup, slash commands sync non-destructively to `GUILD_ID` and all connected guilds (without clearing global commands) whenever command signatures or connected guild IDs change; a hash is cached in `temp/.command_tree_hash`. Admins can also run **`!sync`** in Discord anytime to force-sync slash commands to the current server.
 
 ---
 
@@ -114,6 +114,7 @@ Run `/adminhelp` for the in-bot reference. Full list:
 | `/vacuum` | Optimize the SQLite file and re-sync the export files |
 | `/db_backup_status` | Size, tables, problem count, diagrams, backup snapshots |
 | `/season_reset <name>` | Soft Elo reset: `round((elo + 1000)/2)`, matches reset to 0 |
+| `!sync` | Force-sync slash commands to the current server immediately |
 
 Permission rules: a member qualifies as admin with Discord's **Administrator** permission or a role ID listed in `ADMIN_ROLE_IDS`. Duel dispute resolution also accepts the same two paths.
 
@@ -131,7 +132,7 @@ Permission rules: a member qualifies as admin with Discord's **Administrator** p
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Slash commands missing | `SYNC_COMMANDS_ON_STARTUP=false` or commands changed while off; restart with sync on. Also check the bot was invited with `applications.commands` |
+| Slash commands missing / `command not found` | Run **`!sync`** as an admin, then press **`Ctrl+R`** in Discord to refresh client cache. Also ensure the bot was invited with `applications.commands` scope |
 | `403 Forbidden syncing to guild` | Missing `applications.commands` scope in the invite |
 | Submissions can't be posted | Missing Embed Links / Attach Files / mention permission in `#verifiers`, or the `@verifiers` role isn't mentionable |
 | Cannot ping @daily | Enable "Allow anyone to @mention this role" on the role, or grant the bot Mention All Roles |
