@@ -138,20 +138,43 @@ _ENV_CELL_SYMBOL_SUBS = [
     (re.compile(r'\\(?:left|right|displaystyle|quad|qquad)'), ' '),
     (re.compile(r'\\(?:d|t|c)?frac\{([^{}]*)\}\{([^{}]*)\}'), r'(\1)/(\2)'),
     (re.compile(r'\\sqrt\{([^{}]*)\}'), r'sqrt(\1)'),
-    (re.compile(r'\\leq\b|\\le\b'), '<='),
-    (re.compile(r'\\geq\b|\\ge\b'), '>='),
-    (re.compile(r'\\neq\b|\\ne\b'), '!='),
-    (re.compile(r'\\approx\b'), '~='),
-    (re.compile(r'\\equiv\b'), '==='),
-    (re.compile(r'\\times\b'), ' x '),
-    (re.compile(r'\\cdot\b'), '*'),
-    (re.compile(r'\\pm\b'), '+/-'),
-    (re.compile(r'\\mp\b'), '-/+'),
-    (re.compile(r'\\infty\b'), 'inf'),
-    (re.compile(r'\\rightarrow\b|\\to\b'), '->'),
-    (re.compile(r'\\leftarrow\b|\\gets\b'), '<-'),
-    (re.compile(r'\\Rightarrow\b|\\Longrightarrow\b'), '=>'),
-    (re.compile(r'\\pi\b'), 'pi'),
+    (re.compile(r'\\bullet(?![a-zA-Z])'), '•'),
+    (re.compile(r'\\(?:circ|degree|textdegree)(?![a-zA-Z])'), '°'),
+    (re.compile(r'\\alpha(?![a-zA-Z])'), 'α'),
+    (re.compile(r'\\beta(?![a-zA-Z])'), 'β'),
+    (re.compile(r'\\gamma(?![a-zA-Z])'), 'γ'),
+    (re.compile(r'\\delta(?![a-zA-Z])'), 'δ'),
+    (re.compile(r'\\Delta(?![a-zA-Z])'), 'Δ'),
+    (re.compile(r'\\(?:epsilon|varepsilon)(?![a-zA-Z])'), 'ε'),
+    (re.compile(r'\\theta(?![a-zA-Z])'), 'θ'),
+    (re.compile(r'\\Theta(?![a-zA-Z])'), 'Θ'),
+    (re.compile(r'\\lambda(?![a-zA-Z])'), 'λ'),
+    (re.compile(r'\\mu(?![a-zA-Z])'), 'μ'),
+    (re.compile(r'\\nu(?![a-zA-Z])'), 'ν'),
+    (re.compile(r'\\pi(?![a-zA-Z])'), 'π'),
+    (re.compile(r'\\rho(?![a-zA-Z])'), 'ρ'),
+    (re.compile(r'\\sigma(?![a-zA-Z])'), 'σ'),
+    (re.compile(r'\\Sigma(?![a-zA-Z])'), 'Σ'),
+    (re.compile(r'\\tau(?![a-zA-Z])'), 'τ'),
+    (re.compile(r'\\(?:phi|varphi)(?![a-zA-Z])'), 'φ'),
+    (re.compile(r'\\Phi(?![a-zA-Z])'), 'Φ'),
+    (re.compile(r'\\omega(?![a-zA-Z])'), 'ω'),
+    (re.compile(r'\\Omega(?![a-zA-Z])'), 'Ω'),
+    (re.compile(r'\\(?:sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|ln|log|exp)(?![a-zA-Z])'), lambda m: m.group(0)[1:] + ' '),
+    (re.compile(r'\\(?:leq|le)(?![a-zA-Z])'), '≤'),
+    (re.compile(r'\\(?:geq|ge)(?![a-zA-Z])'), '≥'),
+    (re.compile(r'\\(?:neq|ne)(?![a-zA-Z])'), '≠'),
+    (re.compile(r'\\approx(?![a-zA-Z])'), '≈'),
+    (re.compile(r'\\equiv(?![a-zA-Z])'), '≡'),
+    (re.compile(r'\\sim(?![a-zA-Z])'), '~'),
+    (re.compile(r'\\times(?![a-zA-Z])'), ' × '),
+    (re.compile(r'\\cdot(?![a-zA-Z])'), '·'),
+    (re.compile(r'\\pm(?![a-zA-Z])'), '±'),
+    (re.compile(r'\\mp(?![a-zA-Z])'), '∓'),
+    (re.compile(r'\\infty(?![a-zA-Z])'), '∞'),
+    (re.compile(r'\\(?:rightarrow|to)(?![a-zA-Z])'), '→'),
+    (re.compile(r'\\(?:leftarrow|gets)(?![a-zA-Z])'), '←'),
+    (re.compile(r'\\(?:Rightarrow|Longrightarrow)(?![a-zA-Z])'), '⇒'),
 ]
 
 
@@ -164,6 +187,141 @@ def _simplify_env_cell(cell: str) -> str:
         s = pat.sub(repl, s)
     s = s.replace('$', '').replace('{', '').replace('}', '')
     return re.sub(r'\s+', ' ', s).strip()
+
+
+def _skip_balanced_braces(text: str, start: int) -> int:
+    """If text[start] == '{', return index right after matching '}', else start."""
+    if start >= len(text) or text[start] != '{':
+        return start
+    depth = 0
+    i = start
+    while i < len(text):
+        if text[i] == '\\' and i + 1 < len(text):
+            i += 2
+            continue
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return start
+
+
+_RE_LAYOUT_NOISE = re.compile(
+    r'\\(?:arraybackslash|raggedright|raggedleft|centering|dotfill|null|raisebo)(?![a-zA-Z])'
+    r'|\\(?:arraybackslash|raggedright|raisebo)(?=[A-Z])'
+)
+_RE_RAISEBOX = re.compile(
+    r'\\raisebox\s*(?:\{[^{}]*\}|[^\s\[\{]+)?\s*(?:\[[^\]]*\]\s*){0,2}'
+)
+_RE_VPHANTOM_HEAD = re.compile(r'\\vphantom\s*\{')
+_RE_BULLET_OUTSIDE_MATH = re.compile(r'\\bullet(?![a-zA-Z])')
+
+
+def _strip_vphantom(text: str) -> str:
+    while True:
+        m = _RE_VPHANTOM_HEAD.search(text)
+        if not m:
+            break
+        end = _skip_balanced_braces(text, m.end() - 1)
+        if end <= m.end() - 1:
+            text = text[:m.start()] + text[m.end():]
+        else:
+            text = text[:m.start()] + text[end:]
+    return text
+
+
+def _strip_layout_noise(text: str) -> str:
+    text = _strip_vphantom(text)
+    text = _RE_RAISEBOX.sub('', text)
+    text = _RE_LAYOUT_NOISE.sub('', text)
+    return text
+
+
+def _skip_tabular_header(text: str, start: int, is_star: bool) -> int:
+    """Return index immediately after \\begin{tabular[*]}([pos])({width}){colspec}."""
+    j = start
+    while j < len(text) and text[j] in ' \t':
+        j += 1
+    if j < len(text) and text[j] == '[':
+        rb = text.find(']', j)
+        if rb != -1:
+            j = rb + 1
+            while j < len(text) and text[j] in ' \t':
+                j += 1
+    if is_star and j < len(text) and text[j] == '{':
+        nj = _skip_balanced_braces(text, j)
+        if nj > j:
+            j = nj
+            while j < len(text) and text[j] in ' \t':
+                j += 1
+    if j < len(text) and text[j] == '{':
+        nj = _skip_balanced_braces(text, j)
+        if nj > j:
+            j = nj
+    return j
+
+
+def _format_tabular_inline(body: str) -> str:
+    """Flatten a nested tabular body into a compact single-line string."""
+    raw_rows = re.split(r'\\\\(?:\s*\[[^\]]*\])?', body)
+    parts: List[str] = []
+    for raw in raw_rows:
+        cleaned_raw = RE_TABLE_RULES.sub('', _strip_layout_noise(raw)).strip()
+        if not cleaned_raw:
+            continue
+        cells = [_simplify_env_cell(c) for c in cleaned_raw.split('&')]
+        cells = [c for c in cells if c]
+        if cells:
+            parts.append(" / ".join(cells))
+    return "; ".join(parts)
+
+
+def _replace_tabular_balanced(text: str) -> str:
+    """Replace \\begin{tabular}...\\end{tabular} inside-out, handling nested tables and colspecs like p{0.36}."""
+    open_rx = re.compile(r'\\begin\{tabular\*?\}')
+    close_rx = re.compile(r'\\end\{tabular\*?\}')
+    token_rx = re.compile(r'\\(?:begin|end)\{tabular\*?\}')
+
+    for _ in range(25):
+        # Find the first innermost \begin{tabular}...\end{tabular} pair
+        stack: List[Tuple[int, int, bool]] = []
+        match_span: Optional[Tuple[int, int, int, bool]] = None
+        for tm in token_rx.finditer(text):
+            tok = tm.group(0)
+            if tok.startswith('\\begin'):
+                is_star = '*' in tok
+                body_start = _skip_tabular_header(text, tm.end(), is_star)
+                stack.append((tm.start(), body_start, is_star))
+            elif stack:
+                start_i, body_start, _ = stack.pop()
+                is_nested = bool(stack)
+                match_span = (start_i, body_start, tm.start(), is_nested)
+                end_after = tm.end()
+                break
+        if match_span is None:
+            break
+        start_i, body_start, body_end, is_nested = match_span
+        body = text[body_start:body_end]
+        if is_nested:
+            repl = _format_tabular_inline(body)
+        else:
+            fake_match = re.match(r'(.*)', _strip_layout_noise(body), re.DOTALL)
+            repl = _format_tabular_env(fake_match)
+        text = text[:start_i] + repl + text[end_after:]
+
+    # Clean up any leftover unmatched tabular tags (including their header specs) / noise
+    while True:
+        om = open_rx.search(text)
+        if not om:
+            break
+        hdr_end = _skip_tabular_header(text, om.end(), '*' in om.group(0))
+        text = text[:om.start()] + text[hdr_end:]
+    if close_rx.search(text):
+        text = close_rx.sub('', text)
+    return _strip_layout_noise(text)
 
 
 def _format_tabular_env(match: re.Match) -> str:
@@ -246,7 +404,7 @@ def _format_structured_math_env(env_name: str, body: str) -> str:
 
 def _replace_structured_envs_safely(text: str) -> str:
     """Replace tabular/cases/matrix environments without leaving newlines inside $...$ spans."""
-    text = RE_TABULAR_ENV.sub(_format_tabular_env, text)
+    text = _replace_tabular_balanced(text)
     if not RE_STRUCTURED_MATH_ENV.search(text):
         return text
 
@@ -582,10 +740,26 @@ def _render_latex_to_bytes(latex_string: str, heading: str = "") -> bytes:
 
     try:
         return _draw(prepared)
-    except Exception as e:
-        # Fallback without math delimiters if parser error occurs
-        plain_text = prepared.replace("$", "")
-        return _draw(plain_text)
+    except Exception:
+        # Per-span fallback: only simplify the specific $...$ expression(s) that fail Matplotlib parsing
+        try:
+            from matplotlib.mathtext import MathTextParser
+            parser = MathTextParser('agg')
+            def _fix_span(m: re.Match) -> str:
+                expr = m.group(1)
+                expr_clean = re.sub(r'\\tag\*?\{[^}]*\}', '', expr).strip()
+                if not expr_clean:
+                    return ''
+                try:
+                    parser.parse(f"${expr_clean}$", dpi=72)
+                    return f"${expr_clean}$"
+                except Exception:
+                    return _simplify_env_cell(expr_clean)
+            repaired = re.sub(r'(?<!\\)\$([^$\n]+)(?<!\\)\$', _fix_span, prepared)
+            return _draw(repaired)
+        except Exception:
+            plain_text = _simplify_env_cell(prepared.replace("$", ""))
+            return _draw(plain_text)
 
 
 def render_latex_to_bytesio(latex_string: str, heading: str = "") -> io.BytesIO:

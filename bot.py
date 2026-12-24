@@ -51,25 +51,31 @@ async def on_ready():
                     f"{c.name}:{c.description}:{getattr(c, 'default_permissions', None)}"
                     for c in bot.tree.get_commands()
                 )
-                tree_hash = hashlib.sha256(f"{GUILD_ID}|{'||'.join(sig_items)}".encode("utf-8")).hexdigest()
+                guild_ids = sorted(g.id for g in bot.guilds)
+                tree_hash = hashlib.sha256(
+                    f"{GUILD_ID}|{guild_ids}|{'||'.join(sig_items)}".encode("utf-8")
+                ).hexdigest()
                 hash_file = TEMP_DIR / ".command_tree_hash"
                 prev_hash = hash_file.read_text(encoding="utf-8").strip() if hash_file.exists() else ""
-
-                if GUILD_ID:
-                    guild_object = discord.Object(id=GUILD_ID)
-                    bot.tree.copy_global_to(guild=guild_object)
 
                 if tree_hash == prev_hash:
                     log_event("STARTUP", f"Slash commands unchanged ({len(sig_items)} commands); skipped redundant sync")
                 elif GUILD_ID:
-                    try:
-                        synced = await bot.tree.sync(guild=guild_object)
-                        bot.tree.clear_commands(guild=None)
-                        await bot.tree.sync()
+                    synced_targets = []
+                    target_ids = list({GUILD_ID, *guild_ids})
+                    for gid in target_ids:
+                        try:
+                            guild_obj = discord.Object(id=gid)
+                            bot.tree.copy_global_to(guild=guild_obj)
+                            synced = await bot.tree.sync(guild=guild_obj)
+                            synced_targets.append(f"{gid} ({len(synced)})")
+                        except discord.Forbidden:
+                            log_event("STARTUP", f"403 Forbidden syncing to guild {gid}; re-invite bot with applications.commands scope", level="WARNING")
+                        except Exception as gexc:
+                            log_event("STARTUP", f"Failed syncing guild {gid}: {gexc}", level="WARNING")
+                    if synced_targets:
                         hash_file.write_text(tree_hash, encoding="utf-8")
-                        log_event("STARTUP", f"Synced {len(synced)} slash commands to guild {GUILD_ID}")
-                    except discord.Forbidden:
-                        log_event("STARTUP", f"403 Forbidden syncing to guild {GUILD_ID}; missing applications.commands scope", level="WARNING")
+                        log_event("STARTUP", f"Synced slash commands to guilds: {', '.join(synced_targets)}")
                 else:
                     synced = await bot.tree.sync()
                     hash_file.write_text(tree_hash, encoding="utf-8")
@@ -576,6 +582,23 @@ async def cmd_help(ctx, command: str = None):
             return await ctx.send(res)
         return await ctx.send(embed=res)
     await ctx.send(embed=_build_help_embed())
+
+
+@bot.command(name="sync")
+async def cmd_sync(ctx):
+    """Force-sync slash commands to this server (Admin only)."""
+    if not ctx.guild or not getattr(ctx.author, "guild_permissions", None) or not ctx.author.guild_permissions.administrator:
+        return await ctx.send("Only server administrators can run `!sync`.")
+    try:
+        guild_obj = discord.Object(id=ctx.guild.id)
+        bot.tree.copy_global_to(guild=guild_obj)
+        synced = await bot.tree.sync(guild=guild_obj)
+        log_event("SYNC", f"Manual !sync in guild {ctx.guild.id} synced {len(synced)} commands")
+        await ctx.send(f"Synced **{len(synced)}** slash commands to this server. Press `Ctrl+R` in Discord if they don't appear immediately.")
+    except discord.Forbidden:
+        await ctx.send("403 Forbidden: re-invite the bot with both `bot` and `applications.commands` OAuth2 scopes.")
+    except Exception as exc:
+        await ctx.send(f"Sync failed: `{exc}`")
 
 
 @bot.event

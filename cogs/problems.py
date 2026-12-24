@@ -2242,8 +2242,15 @@ async def send_problem_presentation(send_target, problem: dict, followup_target=
         await inject_mcq_options(problem, embed)
 
     prob_text = await build_rendered_problem_text(problem)
+    local_img = resolve_local_image(problem.get("image_url"))
     target = followup_target or send_target
-    if prob_text and not prob_text.startswith("[Image-based problem"):
+    body_only = "\n".join(prob_text.splitlines()[1:]).strip() if prob_text else ""
+    is_stub_card = bool(local_img) and (
+        not body_only
+        or body_only.startswith("[See attached problem")
+        or body_only.startswith("[Image-based problem")
+    )
+    if prob_text and not prob_text.startswith("[Image-based problem") and not is_stub_card:
         heading_prefix = "Experimental Problem" if (problem.get("category") or "theory").lower() == "experimental" else "Problem"
         try:
             buf = await asyncio.to_thread(render_latex_to_bytesio, prob_text, heading=f"{heading_prefix} #{problem['id']}")
@@ -2251,7 +2258,6 @@ async def send_problem_presentation(send_target, problem: dict, followup_target=
         except Exception:
             await target.send(prob_text)
 
-    local_img = resolve_local_image(problem.get("image_url"))
     if local_img:
         await target.send(embed=embed, file=discord.File(str(local_img), filename=local_img.name), view=view)
     else:
