@@ -1,6 +1,8 @@
+import datetime
 import difflib
 import hashlib
 import os
+import random
 import sys
 import traceback
 from pathlib import Path
@@ -599,6 +601,74 @@ async def cmd_sync(ctx):
         await ctx.send("403 Forbidden: re-invite the bot with both `bot` and `applications.commands` OAuth2 scopes.")
     except Exception as exc:
         await ctx.send(f"Sync failed: `{exc}`")
+
+
+BIOLOGY_FACTS = [
+    "Octopuses have three hearts: two pump blood to the gills, and one pumps it to the rest of the body.",
+    "Human DNA stretched out from just one cell is about 2 meters long, yet it packs neatly into a microscopic nucleus.",
+    "Bananas are botanically berries, while strawberries are not.",
+    "Your liver is the only human internal organ capable of regenerating lost tissue from as little as 25% of its mass.",
+    "Mitochondria carry their own small circular DNA, separate from the DNA in a cell's nucleus.",
+    "A single mature oak tree can release more than 400 liters of water vapor into the air on a warm summer day through transpiration.",
+    "Sharks have been around for over 400 million years—older than trees and Saturn's rings.",
+    "Honeybees communicate the distance and direction of nearby flowers using a figure-eight 'waggle dance'.",
+    "The human body contains roughly as many bacterial cells as human cells, mostly living peacefully in the gut.",
+    "Axolotls can regrow entire lost limbs, parts of their heart, and even sections of their spinal cord without scarring.",
+]
+
+
+@bot.command(name="vdk", hidden=True)
+async def cmd_vdk(ctx):
+    """Easter egg: serve a hardest CPhO problem."""
+    from cogs.problems import send_problem_presentation
+
+    problem = await db.get_hardest_problem_by_source("CPhO")
+    if not problem:
+        return await ctx.send("No CPhO problems found in the database.")
+    await send_problem_presentation(ctx, problem)
+
+
+@bot.command(name="maha", hidden=True)
+async def cmd_maha(ctx):
+    """Easter egg: reply with 'son'."""
+    await ctx.send("son")
+
+
+@bot.command(name="dsd", hidden=True)
+async def cmd_dsd(ctx):
+    """Easter egg: share a random family-friendly biology fact."""
+    await ctx.send(random.choice(BIOLOGY_FACTS))
+
+
+@bot.command(name="karlos", hidden=True)
+async def cmd_karlos(ctx):
+    """Easter egg: ping the user who ran the command."""
+    await ctx.send(ctx.author.mention)
+
+
+@bot.command(name="jee", hidden=True)
+async def cmd_jee(ctx):
+    """Easter egg: timeout the command author for 1 minute."""
+    if not ctx.guild or not isinstance(ctx.author, discord.Member):
+        return await ctx.send("This command only works inside a server!")
+    try:
+        await ctx.author.timeout(
+            datetime.timedelta(minutes=1),
+            reason="Triggered !jee easter egg",
+        )
+        await ctx.send(f"{ctx.author.mention} has been muted for 1 minute. Good luck with JEE! 📚")
+    except discord.Forbidden:
+        await ctx.send(
+            f"Couldn't mute {ctx.author.mention} — I either lack **Moderate Members** permission or your role is higher than mine."
+        )
+    except discord.HTTPException as exc:
+        await ctx.send(f"Couldn't mute right now: `{exc}`")
+
+
+@bot.command(name="akansha", hidden=True)
+async def cmd_akansha(ctx):
+    """Easter egg: Akansha's legendary study schedule."""
+    await ctx.send("aaj me 16 ganthe inmo pyq 8 ganthe physics aur 0.1 sec sounga (not soungi lol)")
 
 
 @bot.event

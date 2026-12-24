@@ -3243,6 +3243,34 @@ async def get_problem_by_source(source: str, source_problem: str) -> dict | None
             return result
 
 
+async def get_hardest_problem_by_source(source: str) -> dict | None:
+    """Return a hardest single problem matching the given source (highest difficulty, lowest solve rate)."""
+    s_clean = source.strip().lower()
+    async with _lock:
+        async with _connect() as con:
+            con.row_factory = aiosqlite.Row
+            cursor = await con.execute(
+                "SELECT p.* FROM problems p "
+                "WHERE (EXISTS ("
+                "  SELECT 1 FROM problem_sources ps "
+                "  WHERE ps.problem_id = p.id AND LOWER(ps.source) LIKE ?"
+                ") OR LOWER(COALESCE(p.source, '')) LIKE ?) "
+                "AND LOWER(COALESCE(p.source_problem, '')) NOT LIKE '%paper%' "
+                "ORDER BY CAST(REPLACE(LOWER(COALESCE(p.difficulty, '0')), 'd', '') AS INTEGER) DESC, "
+                "  (CASE WHEN p.use_count > 0 THEN CAST(p.solve_count AS REAL) / p.use_count ELSE 0.0 END) ASC, "
+                "  RANDOM() "
+                "LIMIT 1",
+                (f"%{s_clean}%", f"%{s_clean}%"),
+            )
+            row = await cursor.fetchone()
+            if not row:
+                return None
+            result = dict(row)
+            await _attach_sources_conn(con, [result])
+            await _attach_parts_conn(con, [result])
+            return result
+
+
 async def remove_problem_image(problem_id: int) -> bool:
     async with _lock:
         async with _connect() as con:
